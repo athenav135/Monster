@@ -34,6 +34,14 @@ const int    WICK_W   = 1             // wick width
 grp_c = "════════ CANDLES ════════"
 days_back = input.int(1, "Days Back", minval = 1, maxval = 7, group = grp_c, tooltip = "Trading days of 7h candles to show (a day starts 18:00 NY).", display = display.none)
 hide_15   = input.bool(true, "Hide 15:00 Candle", group = grp_c, tooltip = "Hide the short 15:00–18:00 candle.", display = display.none)
+show_4h   = input.bool(true, "4H Candles", inline = "h4", group = grp_c, display = display.none)
+h4_count  = input.int(6, "", minval = 1, maxval = 30, inline = "h4", group = grp_c, tooltip = "4H candles (from 18:00 NY) before the 7h candles.", display = display.none)
+swp_show  = input.bool(true, "Sweeps", inline = "swp", group = grp_c, display = display.none)
+swp_color = input.color(#000000, "", inline = "swp", group = grp_c, display = display.none)
+swp_style = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "swp", group = grp_c, display = display.none)
+swp_width = input.int(1, "", minval = 1, maxval = 4, inline = "swp", group = grp_c, tooltip = "4H panel: line from a candle's high / low to the next candle that takes it and closes back inside.", display = display.none)
+swp_live  = input.bool(true, "Live", inline = "swp2", group = grp_c, display = display.none)
+swp_clbl  = input.bool(true, "C1 / C2 / C3", inline = "swp2", group = grp_c, tooltip = "Live: also the forming 4H candle. C1 / C2 / C3: swept, sweeping and next candle of the newest sweep.", display = display.none)
 show_d    = input.bool(true, "Daily Candles", inline = "daily", group = grp_c, display = display.none)
 d_count   = input.int(1, "", minval = 1, maxval = 7, inline = "daily", group = grp_c, tooltip = "Daily candles (NY trading day) after the 7h candles.", display = display.none)
 
@@ -54,18 +62,18 @@ vl_width = input.int(1, "Width", minval = 1, maxval = 4, inline = "vl", group = 
 grp_l = "════════ LABELS ════════"
 lbl_show  = input.bool(true, "Time      ", inline = "lbl", group = grp_l, display = display.none)
 lbl_color = input.color(#434651, "", inline = "lbl", group = grp_l, display = display.none)
-lbl_size_str = input.string("Tiny", "Size", options = ["Tiny", "Small", "Normal", "Large"], inline = "lbl", group = grp_l, display = display.none)
+lbl_size_str = input.string("Small", "Size", options = ["Tiny", "Small", "Normal", "Large"], inline = "lbl", group = grp_l, display = display.none)
 lbl_pos   = input.string("Bottom", "", options = ["Top", "Bottom"], inline = "lbl", group = grp_l, tooltip = "Session time labels, above or below the candles.", display = display.none)
 wd_show  = input.bool(true, "Weekday", inline = "wd", group = grp_l, display = display.none)
-wd_size_str = input.string("Tiny", "Size", options = ["Tiny", "Small", "Normal", "Large"], inline = "wd", group = grp_l, display = display.none)
+wd_size_str = input.string("Small", "Size", options = ["Tiny", "Small", "Normal", "Large"], inline = "wd", group = grp_l, display = display.none)
 wd_pos   = input.string("Bottom", "", options = ["Top", "Bottom"], inline = "wd", group = grp_l, tooltip = "Weekday on each 18:00 candle.", display = display.none)
 ttl_show  = input.bool(true, "HTF Label ", inline = "ttl", group = grp_l, display = display.none)
 ttl_color = input.color(#434651, "", inline = "ttl", group = grp_l, display = display.none)
-ttl_size_str = input.string("Normal", "Size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], inline = "ttl", group = grp_l, display = display.none)
-ttl_pos   = input.string("Top", "", options = ["Top", "Bottom", "Both"], inline = "ttl", group = grp_l, tooltip = "7h / D title over the candle blocks.", display = display.none)
+ttl_size_str = input.string("Large", "Size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], inline = "ttl", group = grp_l, display = display.none)
+ttl_pos   = input.string("Top", "", options = ["Top", "Bottom", "Both"], inline = "ttl", group = grp_l, tooltip = "4H / 7h / D title over the candle blocks.", display = display.none)
 tmr_show  = input.bool(true, "Remaining Time", inline = "tmr", group = grp_l, display = display.none)
 tmr_color = input.color(#434651, "", inline = "tmr", group = grp_l, display = display.none)
-tmr_size_str = input.string("Small", "Size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], inline = "tmr", group = grp_l, tooltip = "Countdown to the current candle's close.", display = display.none)
+tmr_size_str = input.string("Normal", "Size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], inline = "tmr", group = grp_l, tooltip = "Countdown to the current candle's close.", display = display.none)
 pd_show      = input.bool(true, "PDH / PDL", inline = "pd", group = grp_l, display = display.none)
 pd_color     = input.color(#434651, "", inline = "pd", group = grp_l, display = display.none)
 pd_style_str = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "pd", group = grp_l, display = display.none)
@@ -432,7 +440,7 @@ int    chart_min = int(chart_sec / 60)
 string ltf       = chart_sec < 60 or chart_sec % 3600 == 0 or chart_sec >= 86400 ? "60" : str.tostring(chart_min % 30 == 0 ? 30 : chart_min % 20 == 0 ? 20 : chart_min % 15 == 0 ? 15 : chart_min % 12 == 0 ? 12 : chart_min % 10 == 0 ? 10 : chart_min % 6 == 0 ? 6 : chart_min % 5 == 0 ? 5 : chart_min % 4 == 0 ? 4 : chart_min % 3 == 0 ? 3 : chart_min % 2 == 0 ? 2 : 1)
 
 // Only the last N days are processed: Days Back + 2 weekend days per week + 2 days headroom.
-int  days_need = math.max(math.max(days_back, show_d ? d_count : 1), pd_show or pdeq_show or (show_smt and (smtTfMode == "All" or smtD)) ? 2 : 1)
+int  days_need = math.max(math.max(days_back, show_d ? d_count : 1, show_4h ? int(h4_count / 6) + 2 : 1), pd_show or pdeq_show or (show_smt and (smtTfMode == "All" or smtD)) ? 2 : 1)
 int  win_days  = days_need + 2 * (int(days_need / 5) + 1) + 2
 bool in_window = time >= last_bar_time - win_days * DAY_MS
 // The pair and lower-timeframe requests only feed bars inside that window, so they compute only those bars
@@ -458,7 +466,7 @@ sessionText(int idx) =>
 
 weekdayText(int t) =>
     int d = dayofweek(t + 6 * HOUR_MS, TZ)
-    d == dayofweek.monday ? "Mon" : d == dayofweek.tuesday ? "Tue" : d == dayofweek.wednesday ? "Wed" : d == dayofweek.thursday ? "Th" : d == dayofweek.friday ? "Fri" : d == dayofweek.saturday ? "Sat" : "Sun"
+    d == dayofweek.monday ? "M" : d == dayofweek.tuesday ? "T" : d == dayofweek.wednesday ? "W" : d == dayofweek.thursday ? "T" : d == dayofweek.friday ? "F" : "S"
 
 // One store of candles (oldest first): the 7h sessions, or one SMT timeframe. Used for this symbol and every pair.
 type Sess
@@ -525,6 +533,7 @@ for i = 0 to 3
     int s = X_MIN.get(i) * 60
     xOn.set(i, show_smt and xOn.get(i) and s >= srcSec and s % srcSec == 0)
 xOn.set(4, show_smt and xOn.get(4))
+bool h4On = show_4h and 14400 >= srcSec and 14400 % srcSec == 0   // 4H panel: needs the 4H store even without 4H SMT
 
 xKey(int i, int dk, int m18) =>
     i == 4 ? dk : dk * 1000 + int(m18 / X_MIN.get(i))
@@ -552,7 +561,7 @@ bookBar(Sess s7, array<Sess> xs, int t, int tc, float o, float h, float l, float
     int m18 = ((hour(t, TZ) - 18 + 24) % 24) * 60 + minute(t, TZ)
     s7.book(dk * 4 + sessionOf(t), t, tc, o, h, l, c, barT)
     for i = 0 to 4
-        if xOn.get(i)
+        if xOn.get(i) or (i == 3 and h4On)
             xs.get(i).book(xKey(i, dk, m18), t, tc, o, h, l, c, barT)
     0
 
@@ -1081,6 +1090,11 @@ sessEnd(int idx, int t0) =>
     int sOpen = t0 - elap * 60000 - second(t0, TZ) * 1000
     sOpen + (idx == 3 ? 3 : 7) * HOUR_MS
 
+// Start of the 4H candle (from 18:00 NY: 18 / 22 / 02 / 06 / 10 / 14) that holds t
+h4Start(int t) =>
+    int el = ((hour(t, TZ) - 18 + 24) % 24) * 60 + minute(t, TZ)
+    t - (el % 240) * 60000 - second(t, TZ) * 1000
+
 // End of the trading day that contains t: 17:00 NY on its trading date (the NY date 6h later)
 dayEnd(int t) =>
     int t6 = t + 6 * HOUR_MS
@@ -1197,11 +1211,16 @@ if barstate.islast
                 pad := syminfo.mintick * 10
 
             // Layout, clamped to Pine's 500-bars-into-the-future limit (spacing shrinks, no candle dropped).
+            // 4H panel first (nearest to price), then the 7h candles, then the Daily candles
+            Sess m4    = XS.get(3)
+            int  n4    = h4On ? math.min(h4_count, m4.k.size()) : 0
+            int  step4 = C_WIDTH + c_gap
+            int  w4    = n4 > 0 ? (n4 - 1) * step4 + C_WIDTH + D_GAP : 0   // width of the 4H block + its gap
             int step = C_WIDTH + c_gap
-            int room = 500 - offset_bars - C_WIDTH - (show_d ? D_GAP + d_count * (C_WIDTH + c_gap) : 0)
+            int room = 500 - offset_bars - w4 - C_WIDTH - (show_d ? D_GAP + d_count * (C_WIDTH + c_gap) : 0)
             if cnt > 1 and step * (cnt - 1) > room
                 step := math.max(1, int(room / (cnt - 1)))
-            int base = bar_index + offset_bars
+            int base = bar_index + offset_bars + w4
 
             array<int> midOf   = array.new<int>(n, -1)   // strip x of each stored session, -1 = not drawn
             array<int> slotTop = array.new<int>(n, 0)
@@ -1247,6 +1266,8 @@ if barstate.islast
             int   dX2  = na
             array<int> dPanX = array.new<int>()   // Daily panel: candle middles + day keys (oldest first), for the Daily SMT
             array<int> dPanK = array.new<int>()
+            array<int> h4PanX = array.new<int>()   // 4H panel: candle middles + candle keys (oldest first), for the 4H SMT
+            array<int> h4PanK = array.new<int>()
             float dHi  = na
             float dLo  = na
             // ── HTF 1: Daily candles = NY trading days, aggregated from their own 7h sessions (newest first) ──
@@ -1311,6 +1332,99 @@ if barstate.islast
                             int   j  = nd - 1 - k
                             float eq = (dH.get(j) + dL.get(j)) / 2
                             d_ln.push(line.new(dMids.get(k), eq, dMids.get(k + 1), eq, color = pnleq_color, style = styleOf(pnleq_style_str), width = 1))
+
+            // ── HTF 0: 4H candles (from 18:00 NY), with time / weekday labels, Panel EQ, sweeps (C1 / C2 / C3 on the newest
+            // one) and the "4H" title + countdown. Its SMT is drawn with the other timeframes below ──
+            if n4 > 0
+                int   i0    = m4.k.size() - n4
+                int   base4 = bar_index + offset_bars
+                float h4Hi  = na
+                float h4Lo  = na
+                array<int> s4Top = array.new<int>(n4, 0)
+                array<int> s4Bot = array.new<int>(n4, 0)
+                for k = 0 to n4 - 1
+                    int   i    = i0 + k
+                    float o    = m4.o.get(i)
+                    float h    = m4.h.get(i)
+                    float l    = m4.l.get(i)
+                    float c    = m4.c.get(i)
+                    bool  bull = c >= o
+                    float top  = math.max(o, c)
+                    float bot  = math.min(o, c)
+                    int   left = base4 + k * step4
+                    int   mid  = left + int(C_WIDTH / 2)
+                    int   b0   = h4Start(m4.t.get(i))
+                    color wc   = bull ? bull_wick : bear_wick
+                    h4PanX.push(mid)
+                    h4PanK.push(m4.k.get(i))
+                    h4Hi := na(h4Hi) ? h : math.max(h4Hi, h)
+                    h4Lo := na(h4Lo) ? l : math.min(h4Lo, l)
+                    if h > top
+                        d_ln.push(line.new(mid, h, mid, top, color = wc, width = WICK_W))
+                    if l < bot
+                        d_ln.push(line.new(mid, bot, mid, l, color = wc, width = WICK_W))
+                    d_box.push(box.new(left, top, left + C_WIDTH, bot, border_color = bull ? bull_border : bear_border, bgcolor = bull ? bull_body : bear_body))
+                    if lbl_show
+                        bool at_top = lbl_pos == "Top"
+                        d_lbl.push(sideLabel(mid, at_top ? h + pad : l - pad, str.format_time(b0, "HH:mm", TZ), at_top, 0, lbl_color, lbl_size, "4H"))
+                        if at_top
+                            s4Top.set(k, 1)
+                        else
+                            s4Bot.set(k, 1)
+                    if wd_show and hour(b0, TZ) == 18
+                        bool wd_top = wd_pos == "Top"
+                        int  sl     = wd_top ? s4Top.get(k) : s4Bot.get(k)
+                        d_lbl.push(sideLabel(mid, wd_top ? h + pad : l - pad, weekdayText(b0), wd_top, sl, lbl_color, wd_size, ""))
+                        if wd_top
+                            s4Top.set(k, sl + 1)
+                        else
+                            s4Bot.set(k, sl + 1)
+                // Panel EQ: each previous 4H candle's midpoint, drawn from it to the next 4H candle
+                if pnleq_show and n4 > 1
+                    for k = 0 to n4 - 2
+                        float eq = (m4.h.get(i0 + k) + m4.l.get(i0 + k)) / 2
+                        d_ln.push(line.new(h4PanX.get(k), eq, h4PanX.get(k + 1), eq, color = pnleq_color, style = styleOf(pnleq_style_str), width = 1))
+                // Sweeps: candle k takes candle k - 1's high (low) and closes back below (above) it → line at that level from
+                // k - 1's wick to k's right edge; gone once a newer candle trades beyond candle k. The forming candle only with
+                // Live. C1 / C2 / C3 on the newest sweep: above the candles for a high sweep, below for a low sweep.
+                if swp_show and n4 > 1
+                    string swSt    = styleOf(swp_style)
+                    float  newerH  = na
+                    float  newerL  = na
+                    bool   lblDone = not swp_clbl
+                    for k = n4 - 1 to 1
+                        int   i  = i0 + k
+                        float h  = m4.h.get(i)
+                        float l  = m4.l.get(i)
+                        float ph = m4.h.get(i - 1)
+                        float pl = m4.l.get(i - 1)
+                        if k < n4 - 1 or swp_live
+                            bool swBear = h > ph and m4.c.get(i) < ph and (na(newerH) or newerH <= h)
+                            bool swBull = l < pl and m4.c.get(i) > pl and (na(newerL) or newerL >= l)
+                            int  x1     = h4PanX.get(k - 1)
+                            int  x2     = h4PanX.get(k) - int(C_WIDTH / 2) + C_WIDTH
+                            if swBear
+                                d_ln.push(line.new(x1, ph, x2, ph, color = swp_color, style = swSt, width = swp_width))
+                            if swBull
+                                d_ln.push(line.new(x1, pl, x2, pl, color = swp_color, style = swSt, width = swp_width))
+                            if not lblDone and (swBear or swBull)
+                                lblDone := true
+                                for j = 0 to 2
+                                    int kk = k - 1 + j
+                                    if kk < n4
+                                        int   sl = swBear ? s4Top.get(kk) : s4Bot.get(kk)
+                                        float y  = swBear ? m4.h.get(i0 + kk) + pad : m4.l.get(i0 + kk) - pad
+                                        d_lbl.push(sideLabel(h4PanX.get(kk), y, "C" + str.tostring(j + 1), swBear, sl, swp_color, lbl_size, ""))
+                                        if swBear
+                                            s4Top.set(kk, sl + 1)
+                                        else
+                                            s4Bot.set(kk, sl + 1)
+                        newerH := na(newerH) ? h : math.max(newerH, h)
+                        newerL := na(newerL) ? l : math.min(newerL, l)
+                if ttl_show or tmr_show
+                    int t4 = h4Start(m4.t.last())
+                    for lb in blockTitle(int((h4PanX.first() + h4PanX.last()) / 2), h4Hi + pad, h4Lo - pad, "4H", t4 + 4 * HOUR_MS, int(s4Top.max()), int(s4Bot.max()))
+                        d_lbl.push(lb)
 
             // ── Block titles: "7h" over the 7h candles, "D" over the Daily candles, each with its countdown ──
             if ttl_show or tmr_show
@@ -1385,14 +1499,14 @@ if barstate.islast
                     newerH := na(newerH) ? ch : math.max(newerH, ch)
                     newerL := na(newerL) ? cl : math.min(newerL, cl)
 
-            // ── SMT on the other timeframes (15m / 30m / 1H / 4H / Daily): chart lines, plus the Daily panel ──
+            // ── SMT on the other timeframes (15m / 30m / 1H / 4H / Daily): chart lines, plus the 4H / Daily panels ──
             if show_smt and havePairs
                 for x = 0 to 4
                     if xOn.get(x)
                         Sess m  = XS.get(x)
                         int  nM = m.k.size()
                         if nM > 1
-                            int fromT = x == 4 ? m.t.get(math.max(0, nM - math.max(d_count, 2))) : S.t.get(start)
+                            int fromT = x == 4 ? m.t.get(math.max(0, nM - math.max(d_count, 2))) : x == 3 and n4 > 1 ? math.min(S.t.get(start), m.t.get(math.max(0, nM - n4))) : S.t.get(start)
                             [be1, be2, bu1, bu2] = smtFlags(m, X1.get(x), X2.get(x), fromT)
                             string tfn = X_NAME.get(x)
                             for i = 1 to nM - 1
@@ -1415,13 +1529,15 @@ if barstate.islast
                                         d_ln.push(line.new(x1, ol, x2, cl, xloc = xloc.bar_time, color = smtLineColor, style = smt_style, width = smtWidth))
                                         if smtLblChart
                                             d_lbl.push(label.new(int((x1 + x2) / 2), (ol + cl) / 2, lblNames(bu1.get(i), bu2.get(i)) + " " + tfn, xloc = xloc.bar_time, style = label.style_label_up, color = noColor, textcolor = smtLabelColor, size = smt_lsize))
-                                // Daily SMT also on the Daily panel, between the two Daily candles when both are shown
-                                if x == 4 and smtOnStrip and (bear or bull)
-                                    int a = dPanK.indexof(m.k.get(i - 1))
-                                    int b = dPanK.indexof(m.k.get(i))
+                                // 4H / Daily SMT also on their panel, between the two candles when both are shown
+                                if (x == 3 or x == 4) and smtOnStrip and (bear or bull)
+                                    array<int> pk = x == 4 ? dPanK : h4PanK
+                                    array<int> px = x == 4 ? dPanX : h4PanX
+                                    int a = pk.indexof(m.k.get(i - 1))
+                                    int b = pk.indexof(m.k.get(i))
                                     if a >= 0 and b >= 0
-                                        int xa = dPanX.get(a)
-                                        int xb = dPanX.get(b)
+                                        int xa = px.get(a)
+                                        int xb = px.get(b)
                                         if bear
                                             d_ln.push(line.new(xa, oh, xb, ch, color = smtLineColor, style = smt_style, width = smtWidth))
                                             if smtLblStrip
