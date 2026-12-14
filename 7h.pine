@@ -35,7 +35,7 @@ grp_c = "════════ CANDLES ════════"
 days_back = input.int(1, "Days Back", minval = 1, maxval = 7, group = grp_c, tooltip = "Trading days of 7h candles to show (a day starts 18:00 NY).", display = display.none)
 hide_15   = input.bool(true, "Hide 15:00 Candle", group = grp_c, tooltip = "Hide the short 15:00–18:00 candle.", display = display.none)
 show_4h   = input.bool(true, "4H Candles", inline = "h4", group = grp_c, display = display.none)
-h4_count  = input.int(6, "", minval = 1, maxval = 30, inline = "h4", group = grp_c, tooltip = "4H candles (from 18:00 NY) before the 7h candles.", display = display.none)
+h4_count  = input.int(3, "", minval = 1, maxval = 30, inline = "h4", group = grp_c, tooltip = "4H candles (from 18:00 NY) before the 7h candles.", display = display.none)
 swp_show  = input.bool(true, "Sweeps", inline = "swp", group = grp_c, display = display.none)
 swp_color = input.color(#000000, "", inline = "swp", group = grp_c, display = display.none)
 swp_style = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "swp", group = grp_c, display = display.none)
@@ -47,7 +47,7 @@ d_count   = input.int(1, "", minval = 1, maxval = 7, inline = "daily", group = g
 
 grp_s = "════════ CANDLE STYLE ════════"
 bull_body   = input.color(#f7f7f7, "Body      ", inline = "body",   group = grp_s, display = display.none)
-bear_body   = input.color(#222222, "",           inline = "body",   group = grp_s, display = display.none)
+bear_body   = input.color(#000000, "",           inline = "body",   group = grp_s, display = display.none)
 bull_border = input.color(#000000, "Border    ", inline = "border", group = grp_s, display = display.none)
 bear_border = input.color(#000000, "",           inline = "border", group = grp_s, display = display.none)
 bull_wick   = input.color(#000000, "Wick      ", inline = "wick",   group = grp_s, display = display.none)
