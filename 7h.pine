@@ -66,7 +66,7 @@ lbl_size_str = input.string("Small", "Size", options = ["Tiny", "Small", "Normal
 lbl_pos   = input.string("Bottom", "", options = ["Top", "Bottom"], inline = "lbl", group = grp_l, tooltip = "Session time labels, above or below the candles.", display = display.none)
 wd_show  = input.bool(true, "Weekday", inline = "wd", group = grp_l, display = display.none)
 wd_size_str = input.string("Small", "Size", options = ["Tiny", "Small", "Normal", "Large"], inline = "wd", group = grp_l, display = display.none)
-wd_pos   = input.string("Bottom", "", options = ["Top", "Bottom"], inline = "wd", group = grp_l, tooltip = "Weekday on each 18:00 candle.", display = display.none)
+wd_pos   = input.string("Bottom", "", options = ["Top", "Bottom"], inline = "wd", group = grp_l, tooltip = "Weekday on each 18:00 (7h) and Daily candle.", display = display.none)
 ttl_show  = input.bool(true, "HTF Label ", inline = "ttl", group = grp_l, display = display.none)
 ttl_color = input.color(#434651, "", inline = "ttl", group = grp_l, display = display.none)
 ttl_size_str = input.string("Large", "Size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], inline = "ttl", group = grp_l, display = display.none)
@@ -80,10 +80,10 @@ pd_style_str = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"]
 pd_width     = input.int(1, "Width", minval = 1, maxval = 4, inline = "pd", group = grp_l, tooltip = "Previous trading day's high and low.", display = display.none)
 pdeq_show      = input.bool(true, "PD EQ", inline = "pdeq", group = grp_l, display = display.none)
 pdeq_color     = input.color(#434651, "", inline = "pdeq", group = grp_l, display = display.none)
-pdeq_style_str = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "pdeq", group = grp_l, tooltip = "Midpoint of the previous day's range.", display = display.none)
+pdeq_style_str = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "pdeq", group = grp_l, tooltip = "Middle of yesterday's close and high (bearish) or close and low (bullish).", display = display.none)
 pnleq_show      = input.bool(true, "Panel EQ", inline = "pnleq", group = grp_l, display = display.none)
 pnleq_color     = input.color(#434651, "", inline = "pnleq", group = grp_l, display = display.none)
-pnleq_style_str = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "pnleq", group = grp_l, tooltip = "Midpoint of each previous Daily candle (2+ Daily candles).", display = display.none)
+pnleq_style_str = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "pnleq", group = grp_l, tooltip = "4H, 7h and Daily panels: middle of close to low (bullish) or close to high (bearish).", display = display.none)
 
 grp_shl = "════════ SESSION HIGH / LOW ════════"
 shl_show   = input.bool(true, "Session H / L", inline = "shl", group = grp_shl, display = display.none)
@@ -661,7 +661,7 @@ smtFlags(Sess m, Sess p1, Sess p2, int fromT) =>
     [be1, be2, bu1, bu2]
 
 // --- CISD on the chart timeframe: every swing, both directions (IC-CISD method) ----------------------------
-// Per direction, on closed candles: the first opposing candle arms it (level = its open, extreme = its low / high).
+// Per direction, on closed candles: an opposing candle arms it (level = open of the first candle of its run).
 // While armed, a new extreme re-anchors the level on the open of the first candle of the opposing run into it
 // (dojis skipped). A candle CLOSING through the level, after the extreme bar, confirms it; the swing = the lowest
 // pivot low (bullish) / highest pivot high (bearish, 3-bar pivot) between the start and the break, marked with a
@@ -755,12 +755,19 @@ if cisdOn and in_window and barstate.isconfirmed
             else if not newExt
                 buPend := false
     else if close < open
+        // start on the FIRST candle of this down-close run (it can be older than this bar: an opposite CISD that
+        // confirmed inside the run ended the armed one), extreme = the run's low
+        [lv, of] = cisdLevel(0, -1)
+        int ex = 0
+        for j = 0 to of
+            if low[j] < low[ex]
+                ex := j
         buPend := true
-        buLvl  := open
-        buT1   := time
-        buS    := bar_index
-        buExt  := low
-        buExtI := bar_index
+        buLvl  := lv
+        buT1   := time[of]
+        buS    := bar_index - of
+        buExt  := low[ex]
+        buExtI := bar_index - ex
     // bearish side
     if bePend
         bool newExt = high > beExt
@@ -781,12 +788,18 @@ if cisdOn and in_window and barstate.isconfirmed
             else if not newExt
                 bePend := false
     else if close > open
+        // mirrored: first candle of this up-close run, extreme = the run's high
+        [lv, of] = cisdLevel(0, 1)
+        int ex = 0
+        for j = 0 to of
+            if high[j] > high[ex]
+                ex := j
         bePend := true
-        beLvl  := open
-        beT1   := time
-        beS    := bar_index
-        beExt  := high
-        beExtI := bar_index
+        beLvl  := lv
+        beT1   := time[of]
+        beS    := bar_index - of
+        beExt  := high[ex]
+        beExtI := bar_index - ex
 
 // A swing is taken once price trades beyond it (its dot turns grey)
 if cisdOn and in_window and cisdDone.size() > 0
@@ -1004,26 +1017,46 @@ nyNewDay(simple int h, simple bool crypto) =>
 
 // ADR = average high-low of the last len completed days (1H bars). Returned as [1] and requested with lookahead_on:
 // only completed hours are used, so it never repaints.
-adrReq(simple int len, simple int h, simple bool crypto) =>
-    var float   dH     = na
-    var float   dL     = na
-    var float[] ranges = array.new_float()
+// withHist: also the last 31 completed days as text [[day, o, h, l, c], ...] for yesterday's closure (no extra request).
+adrReq(simple int len, simple int h, simple bool crypto, simple bool withHist) =>
+    var float    dO     = na
+    var float    dH     = na
+    var float    dL     = na
+    var float    dC     = na
+    var int      dK     = na
+    var float[]  ranges = array.new_float()
+    var string[] days   = array.new_string()
+    var string   hist   = "[]"
     if nyNewDay(h, crypto)
         if not na(dH)
             ranges.push(dH - dL)
             if ranges.size() > len
                 ranges.shift()
+            if withHist and not na(dK)
+                days.push('[' + str.tostring(dK) + ',' + str.tostring(dO, format.mintick) + ',' + str.tostring(dH, format.mintick) + ',' + str.tostring(dL, format.mintick) + ',' + str.tostring(dC, format.mintick) + ']')
+                if days.size() > 31
+                    days.shift()
+                hist := '[' + days.join(',') + ']'
+        dO := open
         dH := high
         dL := low
+        dK := dayKey(time)
     else
+        dO := na(dO) ? open : dO
         dH := na(dH) ? high : math.max(dH, high)
         dL := na(dL) ? low : math.min(dL, low)
+        dK := na(dK) ? dayKey(time) : dK
+    dC := close
     float adr = ranges.size() == len ? ranges.avg() : na
-    adr[1]
+    [adr[1], hist[1]]
 
-float adrVal = na
-if (tbl_adr and tbl_show) or adrLinesShow or fvgAdr
-    adrVal := request.security(syminfo.tickerid, "60", adrReq(adrLen, dayStartH, dayIsCrypto), lookahead = barmerge.lookahead_on, calc_bars_count = (adrLen + 3) * 24)
+float  adrVal  = na
+string dayHist = "[]"
+bool   histOn  = pdeq_show   // daily candles for yesterday's closure (PD-EQ line)
+if (tbl_adr and tbl_show) or adrLinesShow or fvgAdr or histOn
+    [rAdr, rHist] = request.security(syminfo.tickerid, "60", adrReq(adrLen, dayStartH, dayIsCrypto, histOn), lookahead = barmerge.lookahead_on, calc_bars_count = (histOn ? math.max(adrLen + 3, 36) : adrLen + 3) * 24)
+    adrVal  := rAdr
+    dayHist := rHist
 
 // Today's high / low so far, from the chart bars (live, no request)
 var int   adrDayStartT = na
@@ -1039,6 +1072,170 @@ else
 
 fmtPts(float v) =>
     adrIsFx ? str.tostring(v / adrPip, "#.0") + " pips" : str.tostring(v, format.mintick) + " pts"
+
+// --- yesterday: closure bias and EQ -----------------------------------------------------------------------
+// The last 30 completed days come from the ADR request (1H bars, 18:00 → 17:00). Same rules as mark1 bridge: relevant
+// swings (0.8 failure swing, 0.65 separation, 30 % wick filter), then yesterday's closure against them.
+type DayC
+    int   d
+    float o
+    float h
+    float l
+    float c
+
+// "[[day,o,h,l,c],...]" → completed days before day 'upto', oldest first, the last 30
+pflDays(string js, int upto) =>
+    array<DayC> out = array.new<DayC>()
+    if not na(js)
+        array<string> v = str.split(str.replace_all(str.replace_all(js, "[", ""), "]", ""), ",")
+        int n = int(v.size() / 5)
+        if n > 0
+            for i = 0 to n - 1
+                int d = int(str.tonumber(v.get(i * 5)))
+                if d < upto
+                    out.push(DayC.new(d, str.tonumber(v.get(i * 5 + 1)), str.tonumber(v.get(i * 5 + 2)), str.tonumber(v.get(i * 5 + 3)), str.tonumber(v.get(i * 5 + 4))))
+        while out.size() > 30
+            out.shift()
+    out
+
+// Highs as lows: the swing rules below are written for lows
+pflMirror(array<DayC> ds) =>
+    array<DayC> out = array.new<DayC>()
+    for d in ds
+        out.push(DayC.new(d.d, -d.o, -d.l, -d.h, -d.c))
+    out
+
+// Standard point (low inside the day before's range) with a wick below 30 % of the candle: filtered. Last day: never.
+rsFilt(array<DayC> ds, int i) =>
+    bool out = false
+    if i > 0 and i < ds.size() - 1
+        DayC  d = ds.get(i)
+        DayC  q = ds.get(i - 1)
+        float r = d.h - d.l
+        out := d.l > q.l and d.l < q.h and (r <= 0 or (math.min(d.o, d.c) - d.l) / r < 0.3)
+    out
+
+// Low b: not a 0.8 failure swing to an earlier low, and 0.65 separation to the next low below. The last day's standard
+// point needs neither test.
+rsOk(array<DayC> ds, array<bool> free, int b) =>
+    int  n  = ds.size()
+    DayC d  = ds.get(b)
+    bool ok = true
+    bool sp = false
+    if b > 0
+        DayC q = ds.get(b - 1)
+        sp := d.l > q.l and d.l < q.h
+    if not (b == n - 1 and sp)
+        if b > 0
+            float mn = na
+            for a = b - 1 to 0
+                DayC e = ds.get(a)
+                if (na(mn) or mn >= e.l) and not rsFilt(ds, a) and d.l >= e.l and d.l <= e.l + 0.2 * (e.h - e.l)
+                    ok := false
+                    break
+                mn := na(mn) ? e.l : math.min(mn, e.l)
+        if ok
+            int   j  = -1
+            float jl = na
+            for i = 0 to n - 1
+                float li = ds.get(i).l
+                if i != b and free.get(i) and li < d.l and (na(jl) or li > jl)
+                    j  := i
+                    jl := li
+            if j >= 0
+                int k = j
+                if ds.get(j).h < d.l and j < n - 1
+                    for m = j + 1 to n - 1
+                        if ds.get(m).h >= d.l
+                            k := m
+                            break
+                DayC f = ds.get(k)
+                ok := d.l > f.l + 0.35 * (f.h - f.l)
+    ok
+
+// Nearest relevant swing low below ref (index, -1 = none): untaken lows, nearest first, first one that passes rsOk
+rsIndex(array<DayC> ds, float ref) =>
+    int res = -1
+    int n   = ds.size()
+    if n > 0
+        array<bool> free = array.new<bool>(n, false)
+        array<bool> seen = array.new<bool>(n, false)
+        float mn = na
+        for i = n - 1 to 0
+            float li = ds.get(i).l
+            free.set(i, (na(mn) or mn >= li) and not rsFilt(ds, i))
+            mn := na(mn) ? li : math.min(mn, li)
+        for step = 1 to n
+            int   b  = -1
+            float bl = na
+            for i = n - 1 to 0
+                float li = ds.get(i).l
+                if free.get(i) and not seen.get(i) and li < ref and (na(bl) or li > bl)
+                    b  := i
+                    bl := li
+            if b < 0
+                break
+            seen.set(b, true)
+            if rsOk(ds, free, b)
+                res := b
+                break
+    res
+
+// Day p against a low / high level: 1 bullish, -1 bearish, 0 none, 2 = both sides taken and closed back inside (unclear)
+pflTake(DayC p, float lo, float hi) =>
+    bool mH = p.h > hi and p.c < hi
+    bool bH = p.c > hi
+    bool mL = p.l < lo and p.c > lo
+    bool bL = p.c < lo
+    mH and mL ? 2 : mH or bL ? -1 : mL or bH ? 1 : 0
+
+// Direction of yesterday's closure: at the relevant swings first, otherwise at the day before's high / low
+pflClosure(array<DayC> ds, DayC p) =>
+    int dir = 0
+    if ds.size() > 0
+        DayC  q  = ds.last()
+        int   iL = rsIndex(ds, q.c)
+        int   iH = rsIndex(pflMirror(ds), -q.c)
+        float rl = na
+        float rh = na
+        if iL >= 0
+            rl := ds.get(iL).l
+        if iH >= 0
+            rh := ds.get(iH).h
+        int d1 = pflTake(p, rl, rh)
+        int d2 = pflTake(p, q.l, q.h)
+        dir := d1 == 2 or (d1 == 0 and d2 == 2) ? 0 : d1 != 0 ? d1 : d2
+    dir
+
+// Yesterday from the 7h store, its closure and its EQ: middle of close → high (bearish bias) or close → low (bullish);
+// without a bias the side follows yesterday's candle. Used by the chart's PD-EQ line.
+int    pdKey = na
+int    pdEnd = -1      // newest 7h candle of yesterday (store index)
+float  pdO   = na
+float  pdH   = na
+float  pdL   = na
+float  pdC   = na
+float  pdEq  = na
+int    pdDir = 0       // 1 bullish, -1 bearish, 0 no closure
+if barstate.islast and histOn and S.k.size() > 1
+    for i = S.k.size() - 1 to 0
+        if int(S.k.get(i) / 4) != int(S.k.last() / 4)
+            pdEnd := i
+            break
+    if pdEnd >= 0
+        pdKey := int(S.k.get(pdEnd) / 4)
+        pdC   := S.c.get(pdEnd)
+        for i = pdEnd to 0
+            if int(S.k.get(i) / 4) != pdKey
+                break
+            pdO  := S.o.get(i)
+            pdH  := na(pdH) ? S.h.get(i) : math.max(pdH, S.h.get(i))
+            pdL  := na(pdL) ? S.l.get(i) : math.min(pdL, S.l.get(i))
+        array<DayC> ds = pflDays(dayHist, pdKey)
+        if ds.size() > 0
+            pdDir := pflClosure(ds, DayC.new(pdKey, pdO, pdH, pdL, pdC))
+        bool dn = pdDir != 0 ? pdDir == -1 : pdC < pdO
+        pdEq := dn ? (pdC + pdH) / 2 : (pdC + pdL) / 2
 
 // --- draw helpers ------------------------------------------------------------------------
 var array<box>   d_box = array.new<box>()
@@ -1089,6 +1286,10 @@ sessEnd(int idx, int t0) =>
     int elap  = ((hour(t0, TZ) - bh + 24) % 24) * 60 + minute(t0, TZ)
     int sOpen = t0 - elap * 60000 - second(t0, TZ) * 1000
     sOpen + (idx == 3 ? 3 : 7) * HOUR_MS
+
+// Panel EQ of a candle: middle of close → low (bullish) or close → high (bearish)
+candleEq(float o, float h, float l, float c) =>
+    c >= o ? (c + l) / 2 : (c + h) / 2
 
 // Start of the 4H candle (from 18:00 NY: 18 / 22 / 02 / 06 / 10 / 14) that holds t
 h4Start(int t) =>
@@ -1262,6 +1463,13 @@ if barstate.islast
                     else
                         slotBot.set(i, sl + 1)
 
+            // Panel EQ of each previous 7h candle, drawn from it to the next shown 7h candle
+            if pnleq_show and cnt > 1
+                for k = 0 to cnt - 2
+                    int   i  = drawn.get(k)
+                    float eq = candleEq(S.o.get(i), S.h.get(i), S.l.get(i), S.c.get(i))
+                    d_ln.push(line.new(midOf.get(i), eq, midOf.get(drawn.get(k + 1)), eq, color = pnleq_color, style = styleOf(pnleq_style_str), width = 1))
+
             int   dX1  = na                // Daily block: first / last candle middle and extremes (for its title)
             int   dX2  = na
             array<int> dPanX = array.new<int>()   // Daily panel: candle middles + day keys (oldest first), for the Daily SMT
@@ -1323,17 +1531,17 @@ if barstate.islast
                         if l < dBot
                             d_ln.push(line.new(dMid, dBot, dMid, l, color = dWick, width = WICK_W))
                         d_box.push(box.new(dLeft, dTop, dLeft + C_WIDTH, dBot, border_color = dBull ? bull_border : bear_border, bgcolor = dBull ? bull_body : bear_body))
-                        if lbl_show
-                            bool at_top = lbl_pos == "Top"
-                            d_lbl.push(sideLabel(dMid, at_top ? h + pad : l - pad, weekdayText(dT.get(j)), at_top, 0, lbl_color, lbl_size, "Daily"))
-                    // Panel EQ: each previous Daily candle's midpoint, drawn from it to the next Daily candle
+                        if wd_show
+                            bool wd_top = wd_pos == "Top"
+                            d_lbl.push(sideLabel(dMid, wd_top ? h + pad : l - pad, weekdayText(dT.get(j)), wd_top, 0, lbl_color, wd_size, "Daily"))
+                    // Panel EQ of each previous Daily candle, drawn from it to the next Daily candle
                     if pnleq_show and nd > 1
                         for k = 0 to nd - 2
                             int   j  = nd - 1 - k
-                            float eq = (dH.get(j) + dL.get(j)) / 2
+                            float eq = candleEq(dO.get(j), dH.get(j), dL.get(j), dC.get(j))
                             d_ln.push(line.new(dMids.get(k), eq, dMids.get(k + 1), eq, color = pnleq_color, style = styleOf(pnleq_style_str), width = 1))
 
-            // ── HTF 0: 4H candles (from 18:00 NY), with time / weekday labels, Panel EQ, sweeps (C1 / C2 / C3 on the newest
+            // ── HTF 0: 4H candles (from 18:00 NY), with time labels, Panel EQ, sweeps (C1 / C2 / C3 on the newest
             // one) and the "4H" title + countdown. Its SMT is drawn with the other timeframes below ──
             if n4 > 0
                 int   i0    = m4.k.size() - n4
@@ -1371,18 +1579,10 @@ if barstate.islast
                             s4Top.set(k, 1)
                         else
                             s4Bot.set(k, 1)
-                    if wd_show and hour(b0, TZ) == 18
-                        bool wd_top = wd_pos == "Top"
-                        int  sl     = wd_top ? s4Top.get(k) : s4Bot.get(k)
-                        d_lbl.push(sideLabel(mid, wd_top ? h + pad : l - pad, weekdayText(b0), wd_top, sl, lbl_color, wd_size, ""))
-                        if wd_top
-                            s4Top.set(k, sl + 1)
-                        else
-                            s4Bot.set(k, sl + 1)
-                // Panel EQ: each previous 4H candle's midpoint, drawn from it to the next 4H candle
+                // Panel EQ of each previous 4H candle, drawn from it to the next 4H candle
                 if pnleq_show and n4 > 1
                     for k = 0 to n4 - 2
-                        float eq = (m4.h.get(i0 + k) + m4.l.get(i0 + k)) / 2
+                        float eq = candleEq(m4.o.get(i0 + k), m4.h.get(i0 + k), m4.l.get(i0 + k), m4.c.get(i0 + k))
                         d_ln.push(line.new(h4PanX.get(k), eq, h4PanX.get(k + 1), eq, color = pnleq_color, style = styleOf(pnleq_style_str), width = 1))
                 // Sweeps: candle k takes candle k - 1's high (low) and closes back below (above) it → line at that level from
                 // k - 1's wick to k's right edge; gone once a newer candle trades beyond candle k. The forming candle only with
@@ -1437,8 +1637,8 @@ if barstate.islast
                 for lb in blockTitle(x7, hi + pad, lo - pad, "7h", sessEnd(S.k.last() % 4, S.t.last()), sTop, sBot)
                     d_lbl.push(lb)
                 if not na(dX1)
-                    bool dLblTop = lbl_show and lbl_pos == "Top"
-                    bool dLblBot = lbl_show and lbl_pos == "Bottom"
+                    bool dLblTop = wd_show and wd_pos == "Top"
+                    bool dLblBot = wd_show and wd_pos == "Bottom"
                     for lb in blockTitle(int((dX1 + dX2) / 2), dHi + pad, dLo - pad, "D", dayEnd(S.t.last()), dLblTop ? 1 : 0, dLblBot ? 1 : 0)
                         d_lbl.push(lb)
 
@@ -1608,8 +1808,8 @@ if barstate.islast
                     d_lbl.push(label.new(time, pH, "PDH", xloc = xloc.bar_time, style = label.style_label_left, color = noColor, textcolor = pd_color, size = size.small))
                     d_lbl.push(label.new(time, pL, "PDL", xloc = xloc.bar_time, style = label.style_label_left, color = noColor, textcolor = pd_color, size = size.small))
                 if pdeq_show
-                    // EQ starts at the latest previous-day chart bar whose body crosses it (none → no line)
-                    float eq  = (pH + pL) / 2
+                    // AM's 0.5 (close → high / low). Starts at the latest previous-day bar whose body crosses it (none → no line)
+                    float eq  = pdEq
                     int   eqT = na
                     int   lim = math.min(bar_index, 4999)
                     for o = 0 to lim
