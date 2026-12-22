@@ -32,10 +32,11 @@ const int    WICK_W   = 1             // wick width
 
 // --- inputs -----------------------------------------------------------------------
 grp_c = "════════ CANDLES ════════"
-days_back = input.int(1, "Days Back", minval = 1, maxval = 7, group = grp_c, tooltip = "Trading days of 7h candles to show (a day starts 18:00 NY).", display = display.none)
-hide_15   = input.bool(true, "Hide 15:00 Candle", group = grp_c, tooltip = "Hide the short 15:00–18:00 candle.", display = display.none)
+clock     = input.string("Broker", "Candle Times", options = ["Futures", "Broker"], group = grp_c, tooltip = "Start times of the 4H, 7h and Daily candles (New York).\nFutures: day starts 18:00. 7h 18 / 01 / 08 / 15, 4H 18 / 22 / 02 / 06 / 10 / 14.\nBroker: day starts 17:00, like most forex and CFD brokers. 7h 17 / 00 / 07 / 14, 4H 17 / 21 / 01 / 05 / 09 / 13.", display = display.none)
+days_back = input.int(1, "Days Back", minval = 1, maxval = 7, group = grp_c, tooltip = "Trading days of 7h candles to show (a day starts at 18:00 NY, or 17:00 with Broker times).", display = display.none)
+hide_15   = input.bool(true, "Hide 15:00 Candle", group = grp_c, tooltip = "Hide the short last candle of the day (15:00, or 14:00 with Broker times).", display = display.none)
 show_4h   = input.bool(true, "4H Candles", inline = "h4", group = grp_c, display = display.none)
-h4_count  = input.int(6, "", minval = 1, maxval = 30, inline = "h4", group = grp_c, tooltip = "4H candles (from 18:00 NY) before the 7h candles.", display = display.none)
+h4_count  = input.int(6, "", minval = 1, maxval = 30, inline = "h4", group = grp_c, tooltip = "4H candles before the 7h candles.", display = display.none)
 swp_show  = input.bool(true, "Sweeps", inline = "swp", group = grp_c, display = display.none)
 swp_color = input.color(#000000, "", inline = "swp", group = grp_c, display = display.none)
 swp_style = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "swp", group = grp_c, display = display.none)
@@ -49,6 +50,9 @@ cl_show   = input.bool(true, "C Labels", inline = "cl", group = grp_cl, display 
 cl_where  = input.string("Both", "", options = ["Chart", "Panel", "Both"], inline = "cl", group = grp_cl, display = display.none)
 cl_color  = input.color(#000000, "", inline = "cl", group = grp_cl, display = display.none)
 cl_size   = input.string("Small", "", options = ["Tiny", "Small", "Normal", "Large"], inline = "cl", group = grp_cl, tooltip = "15m-4H model, on any chart below 4H.\nC1: swept 4H candle. C2: takes its high / low and closes back inside. C3, C4: the next two.\nChart: needs the 15m CISD too, for the 4H Candles of the panel. 4H panel: newest sweep, C1 to C4.", display = display.none)
+cl_ts     = input.bool(true, "T-Spot", inline = "clts", group = grp_cl, display = display.none)
+cl_tsb    = input.color(#2962FF0A, "", inline = "clts", group = grp_cl, display = display.none)
+cl_tsr    = input.color(#F236450A, "", inline = "clts", group = grp_cl, tooltip = "Entry zone inside C3 and C4, bullish / bearish color. Grows with the 4H candle. Shown with the chart's C labels.", display = display.none)
 cl_vl     = input.bool(true, "4H Vert. Lines", inline = "clvl", group = grp_cl, display = display.none)
 cl_vlc    = input.color(#0F0F0F, "", inline = "clvl", group = grp_cl, display = display.none)
 cl_vls    = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "clvl", group = grp_cl, display = display.none)
@@ -459,13 +463,22 @@ int  win_bars  = int(win_days * 86400 / chart_sec) + 200
 int  ltf_bars  = int(win_days * 86400 / timeframe.in_seconds(ltf)) + 200
 
 // --- sessions --------------------------------------------------------------------------
-sessionOf(int t) =>
-    int h = hour(t, TZ)
-    h >= 18 or h < 1 ? 0 : h < 8 ? 1 : h < 15 ? 2 : 3
+// Candle clock (NY): the day starts at 18:00 (Futures) or 17:00 (Broker), every 7h / 4H / lower candle counts from there
+bool brk    = clock == "Broker"
+int  DAY_H  = brk ? 17 : 18
+int  DAY_SH = (24 - DAY_H) * HOUR_MS     // added to a time, its NY calendar date is the trading date
 
-// Trading date of a time = the NY calendar date 6h later (Sun 18:00 → Mon).
+// Minutes since the day's start
+dayMin(int t) =>
+    ((hour(t, TZ) - DAY_H + 24) % 24) * 60 + minute(t, TZ)
+
+// 7h session of a time: 0 = 18 (17), 1 = 01 (00), 2 = 08 (07), 3 = the 15 (14) stub
+sessionOf(int t) =>
+    math.min(3, int(dayMin(t) / 420))
+
+// Trading date of a time = the NY calendar date 6h (Broker 7h) later (Sun 18:00 → Mon).
 dayKey(int t) =>
-    int t6 = t + 6 * HOUR_MS
+    int t6 = t + DAY_SH
     year(t6, TZ) * 10000 + month(t6, TZ) * 100 + dayofmonth(t6, TZ)
 
 sessKey(int t) =>
@@ -475,7 +488,7 @@ sessionText(int idx) =>
     idx == 0 ? "18:00" : idx == 1 ? "01:00" : idx == 2 ? "08:00" : "15:00"
 
 weekdayText(int t) =>
-    int d = dayofweek(t + 6 * HOUR_MS, TZ)
+    int d = dayofweek(t + DAY_SH, TZ)
     d == dayofweek.monday ? "M" : d == dayofweek.tuesday ? "T" : d == dayofweek.wednesday ? "W" : d == dayofweek.thursday ? "T" : d == dayofweek.friday ? "F" : "S"
 
 // One store of candles (oldest first): the 7h sessions, or one SMT timeframe. Used for this symbol and every pair.
@@ -576,7 +589,7 @@ var array<Sess> X2B = newX()
 // Book one source bar into the 7h store and every enabled SMT timeframe store
 bookBar(Sess s7, array<Sess> xs, int t, int tc, float o, float h, float l, float c, int barT) =>
     int dk  = dayKey(t)
-    int m18 = ((hour(t, TZ) - 18 + 24) % 24) * 60 + minute(t, TZ)
+    int m18 = dayMin(t)
     s7.book(dk * 4 + sessionOf(t), t, tc, o, h, l, c, barT)
     for i = 0 to 4
         if xOn.get(i) or (i == 3 and (h4On or cl4)) or (i == 0 and cl15)
@@ -614,7 +627,7 @@ if in_window
         if nZ > 0
             for k = 0 to nZ - 1
                 int zT  = zt.get(k)
-                int z18 = ((hour(zT, TZ) - 18 + 24) % 24) * 60 + minute(zT, TZ)
+                int z18 = dayMin(zT)
                 C15.book(dayKey(zT) * 1000 + int(z18 / 15), zT, ztc.get(k), zo.get(k), zh.get(k), zl.get(k), zc.get(k), time)
     if needPairs
         if pair1A != ""
@@ -1007,7 +1020,7 @@ array<Fvg> fTapF   = array.new<Fvg>()
 if fvg_on and not timeframe.ismonthly
     if time >= last_bar_time - fvg_days * DAY_MS
         int fDk  = dayKey(time)
-        int fM18 = ((hour(time, TZ) - 18 + 24) % 24) * 60 + minute(time, TZ)
+        int fM18 = dayMin(time)
         for [ri, r] in fRows
             if r.src == 1
                 r.fvgFeed(r.mins >= 1440 ? fDk : fDk * 10000 + int(fM18 / r.mins))
@@ -1267,12 +1280,14 @@ if barstate.islast and histOn and S.k.size() > 1
 // C1 = swept 4H candle, C2 = takes its high (low) and closes back below (above) it, C3 and C4 = the next two. A formation
 // needs a CISD of C2's high (low) on 15m closes before C3 ends, and C3 must not trade beyond C2.
 type CForm
-    int  i2      // 4H store index of C2
-    bool bull
+    int   i2      // 4H store index of C2
+    bool  bull
+    float ts      // far edge of C3's T-Spot
 
-// CISD level of the high (sg = 1) / low (sg = -1) made by candle e: open of the first candle of the run into it (dojis skipped)
-runLevel(Sess m, int e, int sg) =>
-    float lvl   = na
+// First candle of the run into the high (sg = 1) / low (sg = -1) made by candle e, dojis skipped, -1 = none. Its open is
+// the CISD level.
+runStart(Sess m, int e, int sg) =>
+    int   idx   = -1
     bool  found = false
     for j = e to math.max(0, e - 40)
         float bd  = m.c.get(j) - m.o.get(j)
@@ -1282,12 +1297,13 @@ runLevel(Sess m, int e, int sg) =>
                 break
             if att == sg
                 found := true
-                lvl   := m.o.get(j)
-    lvl
+                idx   := j
+    idx
 
-// 15m CISD of the high (low) made in [tA, tB), confirmed by a closed candle from it on that opens before tC (na = no limit)
+// Body range [low, high] of the run behind the 15m CISD of the high (low) made in [tA, tB), na = no CISD. Confirmed by a closed candle from it on that opens before tC (na = no limit)
 clCisd(Sess m, int tA, int tB, int tC, int sg) =>
-    bool ok = false
+    float bLo = na
+    float bHi = na
     int  n  = m.k.size()
     if n > 2
         int   e = -1
@@ -1302,15 +1318,22 @@ clCisd(Sess m, int tA, int tB, int tC, int sg) =>
                     x := v
                     e := i
         if e >= 0 and e <= n - 2          // the last candle is still forming
-            float lvl = runLevel(m, e, sg)
-            if not na(lvl)
+            int  rs = runStart(m, e, sg)
+            bool ok = false
+            if rs >= 0
                 for j = e to n - 2
                     if not na(tC) and m.t.get(j) >= tC
                         break
-                    if sg * (m.c.get(j) - lvl) < 0
+                    if sg * (m.c.get(j) - m.o.get(rs)) < 0
                         ok := true
                         break
-    ok
+            if ok
+                for j = rs to e
+                    float o = m.o.get(j)
+                    float c = m.c.get(j)
+                    bLo := na(bLo) ? math.min(o, c) : math.min(bLo, o, c)
+                    bHi := na(bHi) ? math.max(o, c) : math.max(bHi, o, c)
+    [bLo, bHi]
 
 // The formations whose C2 is one of the last 'cand' 4H candles (the ones on the 4H panel), newest first
 clForms(Sess m, Sess m15, int cand) =>
@@ -1328,13 +1351,16 @@ clForms(Sess m, Sess m15, int cand) =>
                 float h2 = sg == 1 ? m.h.get(k) : -m.l.get(k)
                 float h3 = sg == 1 ? m.h.get(k + 1) : -m.l.get(k + 1)
                 if h2 > h1 and sg * m.c.get(k) < h1 and h3 <= h2
-                    if clCisd(m15, m.t.get(k), m.t.get(k + 1), tC, sg)
-                        out.push(CForm.new(k, sg == -1))
+                    [bLo, bHi] = clCisd(m15, m.t.get(k), m.t.get(k + 1), tC, sg)
+                    if not na(bLo)
+                        // C3's T-Spot: its open to C2's middle, or to the middle of the CISD bodies when C2's middle is inside them
+                        float mid = (m.h.get(k) + m.l.get(k)) / 2
+                        out.push(CForm.new(k, sg == -1, mid >= bLo and mid <= bHi ? (bLo + bHi) / 2 : mid))
     out
 
-// Label height at a candle's open: middle of the candle before it, moved clear of the first hour's price
-clOpenY(Sess m15, int t0, float mid, bool bull) =>
-    float y = mid
+// Label height at a candle's open: the outer edge of its T-Spot, moved clear of the first hour's price
+clOpenY(Sess m15, int t0, float edge, bool bull) =>
+    float y = edge
     int   n = m15.k.size()
     if n > 0
         for i = n - 1 to 0
@@ -1346,6 +1372,11 @@ clOpenY(Sess m15, int t0, float mid, bool bull) =>
     y
 
 // --- draw helpers ------------------------------------------------------------------------
+// Start time shown for the 7h candle with store index i. Broker: its first traded bar, like the platform's own candles
+// (index CFDs open the 17:00 candle at 18:00)
+sessLbl(int i) =>
+    brk ? str.format_time(S.t.get(i), "HH:mm", TZ) : sessionText(S.k.get(i) % 4)
+
 var array<box>   d_box = array.new<box>()
 var array<line>  d_ln  = array.new<line>()
 var array<label> d_lbl = array.new<label>()
@@ -1390,23 +1421,21 @@ formatHms(int ms) =>
 
 // End of the 7h session that started at t0 (session index idx): its boundary hour + 7h, or + 3h for the 15:00 stub
 sessEnd(int idx, int t0) =>
-    int bh    = idx == 0 ? 18 : idx == 1 ? 1 : idx == 2 ? 8 : 15
-    int elap  = ((hour(t0, TZ) - bh + 24) % 24) * 60 + minute(t0, TZ)
-    int sOpen = t0 - elap * 60000 - second(t0, TZ) * 1000
+    int sOpen = t0 - (dayMin(t0) - idx * 420) * 60000 - second(t0, TZ) * 1000
     sOpen + (idx == 3 ? 3 : 7) * HOUR_MS
 
 // Panel EQ of a candle: middle of close → low (bullish) or close → high (bearish)
 candleEq(float o, float h, float l, float c) =>
     c >= o ? (c + l) / 2 : (c + h) / 2
 
-// Start of the 4H candle (from 18:00 NY: 18 / 22 / 02 / 06 / 10 / 14) that holds t
+// Start of the 4H candle that holds t, counted from the day's start
 h4Start(int t) =>
-    int el = ((hour(t, TZ) - 18 + 24) % 24) * 60 + minute(t, TZ)
+    int el = dayMin(t)
     t - (el % 240) * 60000 - second(t, TZ) * 1000
 
 // End of the trading day that contains t: 17:00 NY on its trading date (the NY date 6h later)
 dayEnd(int t) =>
-    int t6 = t + 6 * HOUR_MS
+    int t6 = t + DAY_SH
     timestamp(TZ, year(t6, TZ), month(t6, TZ), dayofmonth(t6, TZ), 17, 0)
 
 // Countdown like (1:45:49) → hours:mm:ss, mm:ss, or ss when that is all that is left
@@ -1557,7 +1586,7 @@ if barstate.islast
                 d_box.push(box.new(left, top, right, bot, border_color = bull ? bull_border : bear_border, bgcolor = bull ? bull_body : bear_body))
                 if lbl_show
                     bool at_top = lbl_pos == "Top"
-                    d_lbl.push(sideLabel(mid, at_top ? h + pad : l - pad, sessionText(S.k.get(i) % 4), at_top, 0, lbl_color, lbl_size, ""))
+                    d_lbl.push(sideLabel(mid, at_top ? h + pad : l - pad, sessLbl(i), at_top, 0, lbl_color, lbl_size, ""))
                     if at_top
                         slotTop.set(i, 1)
                     else
@@ -1669,7 +1698,7 @@ if barstate.islast
                     float bot  = math.min(o, c)
                     int   left = base4 + k * step4
                     int   mid  = left + int(C_WIDTH / 2)
-                    int   b0   = h4Start(m4.t.get(i))
+                    int   b0   = brk ? m4.t.get(i) : h4Start(m4.t.get(i))
                     color wc   = bull ? bull_wick : bear_wick
                     h4PanX.push(mid)
                     h4PanK.push(m4.k.get(i))
@@ -1883,8 +1912,8 @@ if barstate.islast
                     int t0 = S.t.get(i)
                     d_ln.push(line.new(t0, close, t0, close + syminfo.mintick, xloc = xloc.bar_time, extend = extend.both, color = vl_color, style = vl_style, width = vl_width))
 
-    // C labels on the price bars: C2 at its high / low, C3 and C4 at their open (C4 only while it stays inside C3), and the
-    // 4H vertical lines from the oldest labelled C2 until now
+    // C labels on the price bars: C2 at its high / low, C3 and C4 at their open with their T-Spot (C4 only while it stays
+    // inside C3), and the 4H vertical lines from the oldest labelled C2 until now
     if clChart and XS.get(3).k.size() > 2
         Sess q4  = XS.get(3)
         Sess q15 = cl15 ? XS.get(0) : C15
@@ -1902,8 +1931,16 @@ if barstate.islast
                     int   lx = f.bull ? q4.lt.get(i) : q4.ht.get(i)
                     float ly = ex
                     if j > 0
+                        // T-Spot: from this candle's open to f.ts (C3) or C3's middle (C4), growing until the candle closes
+                        float zo = q4.o.get(i)
+                        float ze = j == 1 ? f.ts : (q4.h.get(i - 1) + q4.l.get(i - 1)) / 2
+                        int   zr = time_close
+                        if i + 1 < nq
+                            zr := q4.t.get(i + 1)
+                        if cl_ts
+                            d_box.push(box.new(q4.t.get(i), math.max(zo, ze), zr, math.min(zo, ze), xloc = xloc.bar_time, border_color = noColor, border_width = 0, bgcolor = f.bull ? cl_tsb : cl_tsr))
                         lx := q4.t.get(i) + chart_sec * 1000
-                        ly := clOpenY(q15, q4.t.get(i), (q4.h.get(i - 1) + q4.l.get(i - 1)) / 2, f.bull)
+                        ly := clOpenY(q15, q4.t.get(i), f.bull ? math.min(zo, ze) : math.max(zo, ze), f.bull)
                     d_lbl.push(label.new(lx, ly, "C" + str.tostring(j + 2), xloc = xloc.bar_time, style = f.bull ? label.style_label_up : label.style_label_down, color = noColor, textcolor = cl_color, size = sizeOf(cl_size)))
         if cl_vl and forms.size() > 0
             for i = forms.last().i2 to nq - 1
@@ -1977,7 +2014,7 @@ if barstate.islast
             if shlOn
                 color  col = idx == 0 ? shl_a_col : idx == 1 ? shl_l_col : shl_n_col
                 string tag = idx == 0 ? "A" : idx == 1 ? "L" : "N"
-                string sn  = sessionText(idx)
+                string sn  = sessLbl(j)
                 d_ln.push(line.new(S.ht.get(j), S.h.get(j), time, S.h.get(j), xloc = xloc.bar_time, color = col, style = styleOf(shl_style), width = shl_width))
                 d_ln.push(line.new(S.lt.get(j), S.l.get(j), time, S.l.get(j), xloc = xloc.bar_time, color = col, style = styleOf(shl_style), width = shl_width))
                 if shl_lbl
@@ -2017,7 +2054,7 @@ if barstate.islast
         clrs.push(sEnd > ref ? tbl_txt : dimClr)
     if tbl_sess and n > 0
         keys.push("Session")
-        vals.push(sessionText(idx))
+        vals.push(sessLbl(n - 1))
         clrs.push(tbl_txt)
     if tbl_adr
         bool adrOk = not na(adrVal) and adrVal > 0 and not na(adrDayH) and not na(adrDayL)
