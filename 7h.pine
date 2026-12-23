@@ -1345,6 +1345,7 @@ clForms(Sess m, Sess m15, int cand) =>
             int tC = na
             if k + 2 < n
                 tC := m.t.get(k + 2)
+            int had = out.size()
             for sd = 0 to 1
                 int   sg = sd == 0 ? 1 : -1
                 float h1 = sg == 1 ? m.h.get(k - 1) : -m.l.get(k - 1)
@@ -1356,6 +1357,9 @@ clForms(Sess m, Sess m15, int cand) =>
                         // C3's T-Spot: its open to C2's middle, or to the middle of the CISD bodies when C2's middle is inside them
                         float mid = (m.h.get(k) + m.l.get(k)) / 2
                         out.push(CForm.new(k, sg == -1, mid >= bLo and mid <= bHi ? (bLo + bHi) / 2 : mid))
+            // valid both ways: C2's color decides (bearish was added first)
+            if out.size() == had + 2
+                out.remove(m.c.get(k) > m.o.get(k) ? had : had + 1)
     out
 
 // Label height at a candle's open: the outer edge of its T-Spot, moved clear of the first hour's price
@@ -1747,13 +1751,15 @@ if barstate.islast
                                 d_ln.push(line.new(x1, pl, x2, pl, color = swp_color, style = swSt, width = swp_width))
                             if not lblDone and (swBear or swBull)
                                 lblDone := true
+                                // both sides swept: C2's color decides, until C3 breaks one of its ends
+                                bool top2 = swBear and not (swBull and m4.c.get(i) > m4.o.get(i))
                                 for j = 0 to 3
                                     int kk = k - 1 + j
                                     if kk < n4
-                                        int   sl = swBear ? s4Top.get(kk) : s4Bot.get(kk)
-                                        float y  = swBear ? m4.h.get(i0 + kk) + pad : m4.l.get(i0 + kk) - pad
-                                        d_lbl.push(sideLabel(h4PanX.get(kk), y, "C" + str.tostring(j + 1), swBear, sl, cl_color, sizeOf(cl_size), ""))
-                                        if swBear
+                                        int   sl = top2 ? s4Top.get(kk) : s4Bot.get(kk)
+                                        float y  = top2 ? m4.h.get(i0 + kk) + pad : m4.l.get(i0 + kk) - pad
+                                        d_lbl.push(sideLabel(h4PanX.get(kk), y, "C" + str.tostring(j + 1), top2, sl, cl_color, sizeOf(cl_size), ""))
+                                        if top2
                                             s4Top.set(kk, sl + 1)
                                         else
                                             s4Bot.set(kk, sl + 1)
