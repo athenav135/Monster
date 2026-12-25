@@ -407,13 +407,25 @@ f_smt_pairs(string t) =>
     [p1a, p1b, p2a, p2b]
 
 // Futures CFDs named …F (NAS100F, US500F, US30F, XAUUSDF, XAGUSDF): [pair 1, pair 2] on the chart's own feed
+// (second naming, Pepperstone 2026-12: NAS100-F, GOLD-PERP, CRUDE-F ...). XAUEUR and GASOLINE exist at many brokers, so they
+// pair with the -PERP / -F names only on the Pepperstone / cTrader feed.
 f_ct_pairs(string t) =>
+    string px  = str.upper(syminfo.prefix)
+    bool   own = str.contains(px, 'PEPPERSTONE') or str.contains(px, 'CTRADER')
     [p1, p2] = switch t
         'NAS100F' => ['US500F', 'US30F']
         'US500F'  => ['NAS100F', 'US30F']
         'US30F'   => ['US500F', 'NAS100F']
         'XAUUSDF' => ['XAGUSDF', '']
         'XAGUSDF' => ['XAUUSDF', '']
+        'US500-F'     => ['NAS100-F', 'US30-F']
+        'NAS100-F'    => ['US500-F', 'US30-F']
+        'US30-F'      => ['US500-F', 'NAS100-F']
+        'GOLD-PERP'   => ['SILVER-PERP', 'XAUEUR']
+        'SILVER-PERP' => ['GOLD-PERP', '']
+        'CRUDE-F'     => ['GASOLINE', '']
+        'XAUEUR'      => [own ? 'GOLD-PERP' : '', own ? 'SILVER-PERP' : '']
+        'GASOLINE'    => [own ? 'CRUDE-F' : '', '']
         => ['', '']
     [p1, p2]
 
