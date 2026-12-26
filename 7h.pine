@@ -119,7 +119,7 @@ cisd_bear      = input.color(#b22833, "", inline = "cisd", group = grp_cisd, dis
 cisd_style_str = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "cisd", group = grp_cisd, display = display.none)
 cisd_width     = input.int(2, "Width", minval = 1, maxval = 4, inline = "cisd", group = grp_cisd, tooltip = "Every CISD on the chart timeframe (1H and below), on closed candles.", display = display.none)
 cisd_tag       = input.bool(true, "Session tag", group = grp_cisd, tooltip = "Thicker line and tag when the swing is a session high / low.", display = display.none)
-cisd_side      = input.string("Both", "Show", options = ["Both", "Bullish", "Bearish"], group = grp_cisd, tooltip = "CISD direction to show.", display = display.none)
+cisd_side      = input.string("Both", "Show", options = ["Both", "Bullish", "Bearish", "London"], group = grp_cisd, tooltip = "Both: every CISD. London: once a CISD confirms the London high / low, only that direction for the rest of the day, until price takes that high / low.", display = display.none)
 cisd_dot       = input.bool(true, "Swing Dot", inline = "cdot", group = grp_cisd, display = display.none)
 cisd_dot_shape = input.string("●", "", options = ["●", "○", "◆", "■", "▲"], inline = "cdot", group = grp_cisd, display = display.none)
 cisd_dot_size  = input.string("Tiny", "", options = ["Tiny", "Small", "Normal", "Large"], inline = "cdot", group = grp_cisd, display = display.none)
@@ -726,6 +726,7 @@ type CisdMark
     float ext          // swing price (pivot)
     int   extT         // time of the swing bar
     int   takenT = na  // time of the bar that traded beyond the swing (dot turns grey)
+    bool  lon = false  // its swing was the London candle's high / low when it confirmed
 
 // [level, bars back to the run's first candle], searching back from fromOff (bias 1 = up-close run, -1 = down-close run)
 cisdLevel(int fromOff, int bias) =>
@@ -780,7 +781,11 @@ var float beExt  = na
 var int   beExtI = na
 
 keepCisd(float lvl, int t1, bool bull, float ext, int extT) =>
-    cisdDone.push(CisdMark.new(lvl, t1, time_close, bull, ext, extT))
+    CisdMark nm = CisdMark.new(lvl, t1, time_close, bull, ext, extT)
+    int sj = S.k.binary_search(sessKey(extT))
+    if sj >= 0
+        nm.lon := S.k.get(sj) % 4 == 1 and (bull ? S.l.get(sj) == ext : S.h.get(sj) == ext)
+    cisdDone.push(nm)
     if cisdDone.size() > 150
         cisdDone.shift()
     0
@@ -805,20 +810,6 @@ if cisdOn and in_window and barstate.isconfirmed
                 bePend := false   // a confirmed CISD ends the armed one the other way (keeps marks local)
             else if not newExt
                 buPend := false
-    else if close < open
-        // start on the FIRST candle of this down-close run (it can be older than this bar: an opposite CISD that
-        // confirmed inside the run ended the armed one), extreme = the run's low
-        [lv, of] = cisdLevel(0, -1)
-        int ex = 0
-        for j = 0 to of
-            if low[j] < low[ex]
-                ex := j
-        buPend := true
-        buLvl  := lv
-        buT1   := time[of]
-        buS    := bar_index - of
-        buExt  := low[ex]
-        buExtI := bar_index - ex
     // bearish side
     if bePend
         bool newExt = high > beExt
@@ -838,7 +829,23 @@ if cisdOn and in_window and barstate.isconfirmed
                 buPend := false   // a confirmed CISD ends the armed one the other way (keeps marks local)
             else if not newExt
                 bePend := false
-    else if close > open
+    // arm a side that is free now. Last on purpose: a CISD that just confirmed ends the other side, and this bar may belong
+    // to the run that side has to start from (price can turn without another candle of that color)
+    if not buPend and close < open
+        // start on the FIRST candle of this down-close run (it can be older than this bar: an opposite CISD that
+        // confirmed inside the run ended the armed one), extreme = the run's low
+        [lv, of] = cisdLevel(0, -1)
+        int ex = 0
+        for j = 0 to of
+            if low[j] < low[ex]
+                ex := j
+        buPend := true
+        buLvl  := lv
+        buT1   := time[of]
+        buS    := bar_index - of
+        buExt  := low[ex]
+        buExtI := bar_index - ex
+    if not bePend and close > open
         // mirrored: first candle of this up-close run, extreme = the run's high
         [lv, of] = cisdLevel(0, 1)
         int ex = 0
@@ -1909,8 +1916,23 @@ if barstate.islast
                 int    fromT = S.t.get(start)
                 string dSz   = sizeOf(cisd_dot_size)
                 int    barMs = chart_sec * 1000
+                CisdMark lg    = na   // Show = London: the London CISD in force
+                int      lgDay = 0
                 for m in cisdDone
-                    if m.t1 >= fromT and (cisd_side == "Both" or m.bull == (cisd_side == "Bullish"))
+                    bool show = cisd_side == "Both" or cisd_side == "London" or m.bull == (cisd_side == "Bullish")
+                    if cisd_side == "London"
+                        int dk = dayKey(m.t2 - 1)
+                        if dk != lgDay
+                            lgDay := dk
+                            lg    := na
+                        if not na(lg)
+                            if not na(lg.takenT) and lg.takenT < m.t2      // its London high / low was taken: every CISD again
+                                lg := na
+                        if m.lon
+                            lg := m
+                        if not na(lg)
+                            show := m.bull == lg.bull
+                    if m.t1 >= fromT and show
                         int  sj   = S.k.binary_search(sessKey(m.extT))
                         bool sess = sj >= 0 and (m.bull ? S.l.get(sj) == m.ext : S.h.get(sj) == m.ext)
                         color col = m.bull ? cisd_bull : cisd_bear
