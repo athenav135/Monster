@@ -32,31 +32,33 @@ const int    WICK_W   = 1             // wick width
 
 // --- inputs -----------------------------------------------------------------------
 grp_c = "════════ CANDLES ════════"
-clock     = input.string("Broker", "Candle Times", options = ["Futures", "Broker"], group = grp_c, tooltip = "Start times of the 4H, 7h and Daily candles (New York).\nFutures: day starts 18:00. 7h 18 / 01 / 08 / 15, 4H 18 / 22 / 02 / 06 / 10 / 14.\nBroker: day starts 17:00, like most forex and CFD brokers. 7h 17 / 00 / 07 / 14, 4H 17 / 21 / 01 / 05 / 09 / 13.", display = display.none)
-days_back = input.int(1, "Days Back", minval = 1, maxval = 7, group = grp_c, tooltip = "Trading days of 7h candles to show (a day starts at 18:00 NY, or 17:00 with Broker times).", display = display.none)
-hide_15   = input.bool(true, "Hide 15:00 Candle", group = grp_c, tooltip = "Hide the short last candle of the day (15:00, or 14:00 with Broker times).", display = display.none)
+clock     = input.string("Broker", "Candle Times", options = ["Futures", "Broker"], group = grp_c, tooltip = "Candle start times (NY).\nFutures: day starts 18:00.\nBroker: day starts 17:00.", display = display.none)
+days_back = input.int(1, "Days Back", minval = 1, maxval = 7, group = grp_c, tooltip = "Trading days of 7h candles to show.", display = display.none)
+hide_15   = input.bool(true, "Hide 15:00 Candle", group = grp_c, tooltip = "Hide the short last 7h candle of the day.", display = display.none)
 show_4h   = input.bool(true, "4H Candles", inline = "h4", group = grp_c, display = display.none)
 h4_count  = input.int(6, "", minval = 1, maxval = 30, inline = "h4", group = grp_c, tooltip = "4H candles before the 7h candles.", display = display.none)
 swp_show  = input.bool(true, "Sweeps", inline = "swp", group = grp_c, display = display.none)
 swp_color = input.color(#000000, "", inline = "swp", group = grp_c, display = display.none)
 swp_style = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "swp", group = grp_c, display = display.none)
-swp_width = input.int(1, "", minval = 1, maxval = 4, inline = "swp", group = grp_c, tooltip = "4H panel: line from a candle's high / low to the next candle that takes it and closes back inside.", display = display.none)
-swp_live  = input.bool(true, "Live Sweep", group = grp_c, tooltip = "4H panel: also show the sweep of the forming 4H candle.", display = display.none)
+swp_width = input.int(1, "", minval = 1, maxval = 4, inline = "swp", group = grp_c, tooltip = "Sweep lines on the 4H panel.", display = display.none)
+swp_live  = input.bool(true, "Live Sweep", group = grp_c, tooltip = "Also show the forming candle's sweep.", display = display.none)
 show_d    = input.bool(true, "Daily Candles", inline = "daily", group = grp_c, display = display.none)
-d_count   = input.int(2, "", minval = 1, maxval = 7, inline = "daily", group = grp_c, tooltip = "Daily candles (NY trading day) after the 7h candles.", display = display.none)
+d_count   = input.int(2, "", minval = 1, maxval = 7, inline = "daily", group = grp_c, tooltip = "Daily candles after the 7h candles.", display = display.none)
 
 grp_cl = "════════ C LABELS ════════"
 cl_show   = input.bool(true, "C Labels", inline = "cl", group = grp_cl, display = display.none)
 cl_where  = input.string("Both", "", options = ["Chart", "Panel", "Both"], inline = "cl", group = grp_cl, display = display.none)
 cl_color  = input.color(#000000, "", inline = "cl", group = grp_cl, display = display.none)
-cl_size   = input.string("Small", "", options = ["Tiny", "Small", "Normal", "Large"], inline = "cl", group = grp_cl, tooltip = "15m-4H model, on any chart below 4H.\nC1: swept 4H candle. C2: takes its high / low and closes back inside. C3, C4: the next two.\nChart: needs the 15m CISD too, for the 4H Candles of the panel. 4H panel: newest sweep, C1 to C4.", display = display.none)
+cl_size   = input.string("Small", "", options = ["Tiny", "Small", "Normal", "Large"], inline = "cl", group = grp_cl, tooltip = "C1 to C4 labels on the chart, the 4H panel or both.", display = display.none)
+cl_count  = input.int(1, "Label Sets", minval = 1, maxval = 5, group = grp_cl, tooltip = "How many C label sets to show, newest first.", display = display.none)
+cl_upd    = input.string("Live", "Label Update", options = ["Live", "Confirmed"], group = grp_cl, tooltip = "Label a new C2 while it forms, or once it has closed.", display = display.none)
 cl_ts     = input.bool(true, "T-Spot", inline = "clts", group = grp_cl, display = display.none)
 cl_tsb    = input.color(#2962FF0A, "", inline = "clts", group = grp_cl, display = display.none)
-cl_tsr    = input.color(#F236450A, "", inline = "clts", group = grp_cl, tooltip = "Entry zone inside C3 and C4, bullish / bearish color. Grows with the 4H candle. Shown with the chart's C labels.", display = display.none)
+cl_tsr    = input.color(#F236450A, "", inline = "clts", group = grp_cl, tooltip = "Entry zone box in C3 and C4, bullish / bearish.", display = display.none)
 cl_vl     = input.bool(true, "4H Vert. Lines", inline = "clvl", group = grp_cl, display = display.none)
 cl_vlc    = input.color(#0F0F0F, "", inline = "clvl", group = grp_cl, display = display.none)
 cl_vls    = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "clvl", group = grp_cl, display = display.none)
-cl_vlw    = input.int(1, "Width", minval = 1, maxval = 4, inline = "clvl", group = grp_cl, tooltip = "Line at each 4H candle's open, from the oldest labelled C2 until now.", display = display.none)
+cl_vlw    = input.int(1, "Width", minval = 1, maxval = 4, inline = "clvl", group = grp_cl, tooltip = "Vertical line at each 4H candle's open.", display = display.none)
 
 grp_s = "════════ CANDLE STYLE ════════"
 bull_body   = input.color(#f7f7f7, "Body      ", inline = "body",   group = grp_s, display = display.none)
@@ -64,49 +66,49 @@ bear_body   = input.color(#000000, "",           inline = "body",   group = grp_
 bull_border = input.color(#000000, "Border    ", inline = "border", group = grp_s, display = display.none)
 bear_border = input.color(#000000, "",           inline = "border", group = grp_s, display = display.none)
 bull_wick   = input.color(#000000, "Wick      ", inline = "wick",   group = grp_s, display = display.none)
-bear_wick   = input.color(#000000, "",           inline = "wick",   group = grp_s, tooltip = "Bullish / bearish colours.", display = display.none)
+bear_wick   = input.color(#000000, "",           inline = "wick",   group = grp_s, tooltip = "Bullish / bearish colors.", display = display.none)
 c_gap       = input.int(1,  "Gap", minval = 0, maxval = 20, inline = "geo", group = grp_s, tooltip = "Empty bars between the candles.", display = display.none)
-offset_bars = input.int(10, "Offset From Last Bar", minval = 1, maxval = 300, group = grp_s, tooltip = "Bars between the last price bar and the 7h candles.", display = display.none)
+offset_bars = input.int(10, "Offset From Last Bar", minval = 1, maxval = 300, group = grp_s, tooltip = "Bars between price and the panels.", display = display.none)
 vl_show  = input.bool(true, "Vert. Lines", inline = "vl", group = grp_s, display = display.none)
 vl_color = input.color(#0C3299, "", inline = "vl", group = grp_s, display = display.none)
 vl_style_str = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "vl", group = grp_s, display = display.none)
-vl_width = input.int(1, "Width", minval = 1, maxval = 4, inline = "vl", group = grp_s, tooltip = "Line at each session start (1H charts and below).", display = display.none)
+vl_width = input.int(1, "Width", minval = 1, maxval = 4, inline = "vl", group = grp_s, tooltip = "Vertical line at each session start.", display = display.none)
 
 grp_l = "════════ LABELS ════════"
 lbl_show  = input.bool(true, "Time      ", inline = "lbl", group = grp_l, display = display.none)
 lbl_color = input.color(#434651, "", inline = "lbl", group = grp_l, display = display.none)
 lbl_size_str = input.string("Small", "Size", options = ["Tiny", "Small", "Normal", "Large"], inline = "lbl", group = grp_l, display = display.none)
-lbl_pos   = input.string("Bottom", "", options = ["Top", "Bottom"], inline = "lbl", group = grp_l, tooltip = "Session time labels, above or below the candles.", display = display.none)
+lbl_pos   = input.string("Bottom", "", options = ["Top", "Bottom"], inline = "lbl", group = grp_l, tooltip = "Time labels above or below the candles.", display = display.none)
 wd_show  = input.bool(true, "Weekday", inline = "wd", group = grp_l, display = display.none)
 wd_size_str = input.string("Small", "Size", options = ["Tiny", "Small", "Normal", "Large"], inline = "wd", group = grp_l, display = display.none)
-wd_pos   = input.string("Bottom", "", options = ["Top", "Bottom"], inline = "wd", group = grp_l, tooltip = "Weekday on each 18:00 (7h) and Daily candle.", display = display.none)
+wd_pos   = input.string("Bottom", "", options = ["Top", "Bottom"], inline = "wd", group = grp_l, tooltip = "Weekday letter on the 18:00 and Daily candles.", display = display.none)
 ttl_show  = input.bool(true, "HTF Label ", inline = "ttl", group = grp_l, display = display.none)
 ttl_color = input.color(#434651, "", inline = "ttl", group = grp_l, display = display.none)
 ttl_size_str = input.string("Large", "Size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], inline = "ttl", group = grp_l, display = display.none)
-ttl_pos   = input.string("Top", "", options = ["Top", "Bottom", "Both"], inline = "ttl", group = grp_l, tooltip = "4H / 7h / D title over the candle blocks.", display = display.none)
+ttl_pos   = input.string("Top", "", options = ["Top", "Bottom", "Both"], inline = "ttl", group = grp_l, tooltip = "4H / 7h / D titles.", display = display.none)
 tmr_show  = input.bool(true, "Remaining Time", inline = "tmr", group = grp_l, display = display.none)
 tmr_color = input.color(#434651, "", inline = "tmr", group = grp_l, display = display.none)
-tmr_size_str = input.string("Normal", "Size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], inline = "tmr", group = grp_l, tooltip = "Countdown to the current candle's close.", display = display.none)
+tmr_size_str = input.string("Normal", "Size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], inline = "tmr", group = grp_l, tooltip = "Time left in the current candle.", display = display.none)
 pd_show      = input.bool(true, "PDH / PDL", inline = "pd", group = grp_l, display = display.none)
 pd_color     = input.color(#434651, "", inline = "pd", group = grp_l, display = display.none)
 pd_style_str = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "pd", group = grp_l, display = display.none)
 pd_width     = input.int(1, "Width", minval = 1, maxval = 4, inline = "pd", group = grp_l, tooltip = "Previous trading day's high and low.", display = display.none)
 pdeq_show      = input.bool(true, "PD EQ", inline = "pdeq", group = grp_l, display = display.none)
 pdeq_color     = input.color(#434651, "", inline = "pdeq", group = grp_l, display = display.none)
-pdeq_style_str = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "pdeq", group = grp_l, tooltip = "Middle of yesterday's close and high (bearish) or close and low (bullish).", display = display.none)
+pdeq_style_str = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "pdeq", group = grp_l, tooltip = "Previous day's EQ line.", display = display.none)
 pnleq_show      = input.bool(true, "Panel EQ", inline = "pnleq", group = grp_l, display = display.none)
 pnleq_color     = input.color(#434651, "", inline = "pnleq", group = grp_l, display = display.none)
-pnleq_style_str = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "pnleq", group = grp_l, tooltip = "4H, 7h and Daily panels: middle of close to low (bullish) or close to high (bearish).", display = display.none)
+pnleq_style_str = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "pnleq", group = grp_l, tooltip = "EQ line of each panel candle.", display = display.none)
 
 grp_shl = "════════ SESSION HIGH / LOW ════════"
 shl_show   = input.bool(true, "Session H / L", inline = "shl", group = grp_shl, display = display.none)
-shl_days   = input.int(1, "Days", minval = 1, maxval = 5, inline = "shl", group = grp_shl, tooltip = "High / low lines of the 18, 01 and 08 candles for the last N days.", display = display.none)
+shl_days   = input.int(1, "Days", minval = 1, maxval = 5, inline = "shl", group = grp_shl, tooltip = "Session high / low lines for the last N days.", display = display.none)
 shl_a_on   = input.bool(true, "Asia 18  ", inline = "shla", group = grp_shl, display = display.none)
 shl_a_col  = input.color(#801922, "", inline = "shla", group = grp_shl, display = display.none)
 shl_l_on   = input.bool(true, "London 01", inline = "shll", group = grp_shl, display = display.none)
 shl_l_col  = input.color(#9C27B0, "", inline = "shll", group = grp_shl, display = display.none)
 shl_n_on   = input.bool(true, "NY 08     ", inline = "shln", group = grp_shl, display = display.none)
-shl_n_col  = input.color(#3861F6, "", inline = "shln", group = grp_shl, tooltip = "Sessions to mark and their colours.", display = display.none)
+shl_n_col  = input.color(#3861F6, "", inline = "shln", group = grp_shl, tooltip = "Sessions to show and their colors.", display = display.none)
 shl_style  = input.string("Dashed", "Line", options = ["Solid", "Dashed", "Dotted"], inline = "shls", group = grp_shl, display = display.none)
 shl_width  = input.int(1, "Width", minval = 1, maxval = 4, inline = "shls", group = grp_shl, display = display.none)
 shl_lbl    = input.bool(true, "Labels", inline = "shlt", group = grp_shl, display = display.none)
@@ -117,38 +119,38 @@ cisd_show      = input.bool(true, "CISD", inline = "cisd", group = grp_cisd, dis
 cisd_bull      = input.color(#0c3299, "", inline = "cisd", group = grp_cisd, display = display.none)
 cisd_bear      = input.color(#b22833, "", inline = "cisd", group = grp_cisd, display = display.none)
 cisd_style_str = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "cisd", group = grp_cisd, display = display.none)
-cisd_width     = input.int(2, "Width", minval = 1, maxval = 4, inline = "cisd", group = grp_cisd, tooltip = "Every CISD on the chart timeframe (1H and below), on closed candles.", display = display.none)
-cisd_tag       = input.bool(true, "Session tag", group = grp_cisd, tooltip = "Thicker line and tag when the swing is a session high / low.", display = display.none)
-cisd_side      = input.string("Both", "Show", options = ["Both", "Bullish", "Bearish", "London"], group = grp_cisd, tooltip = "Both: every CISD. London: once a CISD confirms the London high / low, only that direction for the rest of the day, until price takes that high / low.", display = display.none)
+cisd_width     = input.int(2, "Width", minval = 1, maxval = 4, inline = "cisd", group = grp_cisd, tooltip = "CISD lines on the chart.", display = display.none)
+cisd_tag       = input.bool(true, "Session tag", group = grp_cisd, tooltip = "Tag and thicker line for session high / low CISDs.", display = display.none)
+cisd_side      = input.string("Both", "Show", options = ["Both", "Bullish", "Bearish", "London"], group = grp_cisd, tooltip = "Which CISDs to show.", display = display.none)
 cisd_dot       = input.bool(true, "Swing Dot", inline = "cdot", group = grp_cisd, display = display.none)
 cisd_dot_shape = input.string("●", "", options = ["●", "○", "◆", "■", "▲"], inline = "cdot", group = grp_cisd, display = display.none)
 cisd_dot_size  = input.string("Tiny", "", options = ["Tiny", "Small", "Normal", "Large"], inline = "cdot", group = grp_cisd, display = display.none)
-cisd_dot_taken = input.color(color.gray, "Taken", inline = "cdot", group = grp_cisd, tooltip = "Dot on each CISD swing; turns this colour once the swing is taken.", display = display.none)
+cisd_dot_taken = input.color(color.gray, "Taken", inline = "cdot", group = grp_cisd, tooltip = "Dot on each CISD swing, and its color once taken.", display = display.none)
 
 grp_smt = "════════ SMT ════════"
-show_smt      = input.bool(true, "SMT", group = grp_smt, tooltip = "SMT against correlated pairs. Can appear and disappear on the forming candle. Off = no pair data loaded.", display = display.none)
+show_smt      = input.bool(true, "SMT", group = grp_smt, tooltip = "SMT with correlated pairs.", display = display.none)
 smtTfMode     = input.string("All", "Timeframes", options = ["All", "Selected"], group = grp_smt, active = show_smt, tooltip = "All timeframes or only the ticked ones.", display = display.none)
 smt15         = input.bool(true, "15m", inline = "smttf1", group = grp_smt, active = show_smt and smtTfMode == "Selected", display = display.none)
 smt30         = input.bool(true, "30m", inline = "smttf1", group = grp_smt, active = show_smt and smtTfMode == "Selected", display = display.none)
 smt60         = input.bool(true, "1H", inline = "smttf1", group = grp_smt, active = show_smt and smtTfMode == "Selected", display = display.none)
 smt240        = input.bool(true, "4H", inline = "smttf2", group = grp_smt, active = show_smt and smtTfMode == "Selected", display = display.none)
 smt7          = input.bool(true, "7h", inline = "smttf2", group = grp_smt, active = show_smt and smtTfMode == "Selected", display = display.none)
-smtD          = input.bool(true, "Daily", inline = "smttf2", group = grp_smt, active = show_smt and smtTfMode == "Selected", tooltip = "SMT timeframes. 15m–4H need a chart at or below that timeframe.", display = display.none)
+smtD          = input.bool(true, "Daily", inline = "smttf2", group = grp_smt, active = show_smt and smtTfMode == "Selected", tooltip = "SMT timeframes to show.", display = display.none)
 smtOnStrip    = input.bool(true, "On Panel", inline = "smtwhere", group = grp_smt, active = show_smt, display = display.none)
-smtOnChartIn  = input.bool(true, "On Chart", inline = "smtwhere", group = grp_smt, active = show_smt, tooltip = "Draw SMT on the 7h / Daily panels and/or the chart.", display = display.none)
+smtOnChartIn  = input.bool(true, "On Chart", inline = "smtwhere", group = grp_smt, active = show_smt, tooltip = "Show SMT on the panels, the chart or both.", display = display.none)
 smtLineColor  = input.color(#801922, "SMT Line  ", inline = "smtln", group = grp_smt, active = show_smt, display = display.none)
 smtLabelColor = input.color(#434651, "", inline = "smtln", group = grp_smt, active = show_smt, display = display.none)
 smtStyleStr   = input.string("Solid", "", options = ["Solid", "Dashed", "Dotted"], inline = "smtln", group = grp_smt, active = show_smt, display = display.none)
-smtWidth      = input.int(1, "Width", minval = 1, maxval = 4, inline = "smtln", group = grp_smt, active = show_smt, tooltip = "Line colour, label colour, style and width.", display = display.none)
+smtWidth      = input.int(1, "Width", minval = 1, maxval = 4, inline = "smtln", group = grp_smt, active = show_smt, tooltip = "Line color, label color, style, width.", display = display.none)
 smtLabels     = input.bool(true, "SMT Labels", inline = "smtlbl", group = grp_smt, active = show_smt, display = display.none)
 smtLblWhere   = input.string("Both", "", options = ["Chart", "Panel", "Both"], inline = "smtlbl", group = grp_smt, active = show_smt and smtLabels, display = display.none)
 smtLblSizeStr = input.string("Small", "", options = ["Tiny", "Small", "Normal", "Large"], inline = "smtlbl", group = grp_smt, active = show_smt and smtLabels, tooltip = "Pair-name labels on the SMT lines.", display = display.none)
 smtLblStrip   = smtLabels and smtLblWhere != "Chart"
 smtLblChart   = smtLabels and smtLblWhere != "Panel"
 pairMode      = input.string("Automatic", "Pairs", options = ["Automatic", "Custom"], inline = "pairs", group = grp_smt, display = display.none)
-useSecondPair = input.bool(false, "Second Pair", inline = "pairs", group = grp_smt, tooltip = "Automatic: pairs picked from the chart symbol. Custom: the two symbols below.", display = display.none)
+useSecondPair = input.bool(false, "Second Pair", inline = "pairs", group = grp_smt, tooltip = "Automatic or your own pairs.", display = display.none)
 pair1In       = input.symbol("CME_MINI:ES1!", "1.", inline = "p1", group = grp_smt, active = pairMode == "Custom", display = display.none)
-pair1InvIn    = input.bool(false, "Inverse", inline = "p1", group = grp_smt, active = pairMode == "Custom", tooltip = "The pair moves opposite to this symbol (e.g. DXY vs EURUSD).", display = display.none)
+pair1InvIn    = input.bool(false, "Inverse", inline = "p1", group = grp_smt, active = pairMode == "Custom", tooltip = "Pair moves opposite to this symbol.", display = display.none)
 pair2In       = input.symbol("CBOT_MINI:YM1!", "2.", inline = "p2", group = grp_smt, active = pairMode == "Custom" and useSecondPair, display = display.none)
 pair2InvIn    = input.bool(false, "Inverse", inline = "p2", group = grp_smt, active = pairMode == "Custom" and useSecondPair, display = display.none)
 
@@ -156,14 +158,14 @@ grp_fvg = "════════ HTF FVG ════════"
 fvg_on       = input.bool(true, "FVG", inline = "fvgall", group = grp_fvg, display = display.none)
 fvg_same     = input.bool(true, "Same Colour", inline = "fvgall", group = grp_fvg, display = display.none)
 fvg_same_bu  = input.color(color.new(color.green, 90), "", inline = "fvgall", group = grp_fvg, display = display.none)
-fvg_same_be  = input.color(color.new(color.blue, 90), "", inline = "fvgall", group = grp_fvg, tooltip = "FVG: master switch. Same Colour: one colour pair for every row.", display = display.none)
-fvg_days     = input.int(30, "Look-back (days)", minval = 1, maxval = 365, group = grp_fvg, tooltip = "How far back FVGs are searched (rows up to 1D).", display = display.none)
+fvg_same_be  = input.color(color.new(color.blue, 90), "", inline = "fvgall", group = grp_fvg, tooltip = "FVG boxes, with one color pair for all rows.", display = display.none)
+fvg_days     = input.int(30, "Look-back (days)", minval = 1, maxval = 365, group = grp_fvg, tooltip = "Days back to show FVGs.", display = display.none)
 f1_on  = input.bool(false, "", inline = "fvg1", group = grp_fvg, display = display.none)
 f1_tf  = input.timeframe("5", "", inline = "fvg1", group = grp_fvg, display = display.none)
 f1_bu  = input.color(color.new(#00897b, 85), "", inline = "fvg1", group = grp_fvg, display = display.none)
 f1_be  = input.color(color.new(#d81b60, 85), "", inline = "fvg1", group = grp_fvg, display = display.none)
 f1_max = input.int(20, "", minval = 0, maxval = 30, inline = "fvg1", group = grp_fvg, display = display.none)
-f1_al  = input.bool(false, "🔔", inline = "fvg1", group = grp_fvg, tooltip = "Show · timeframe · bullish · bearish · max shown · 🔔 alert on first tap.", display = display.none)
+f1_al  = input.bool(false, "🔔", inline = "fvg1", group = grp_fvg, tooltip = "Timeframe, bullish color, bearish color, max shown, alert.", display = display.none)
 f2_on  = input.bool(true, "", inline = "fvg2", group = grp_fvg, display = display.none)
 f2_tf  = input.timeframe("15", "", inline = "fvg2", group = grp_fvg, display = display.none)
 f2_bu  = input.color(color.new(#43a047, 85), "", inline = "fvg2", group = grp_fvg, display = display.none)
@@ -194,27 +196,27 @@ f6_bu  = input.color(color.new(#6d4c41, 85), "", inline = "fvg6", group = grp_fv
 f6_be  = input.color(color.new(#546e7a, 85), "", inline = "fvg6", group = grp_fvg, display = display.none)
 f6_max = input.int(2, "", minval = 0, maxval = 30, inline = "fvg6", group = grp_fvg, display = display.none)
 f6_al  = input.bool(false, "🔔", inline = "fvg6", group = grp_fvg, display = display.none)
-fvg_hide_ltf = input.bool(true, "Hide Lower Timeframes", group = grp_fvg, tooltip = "Only timeframes above the chart's.", display = display.none)
-fvg_border   = input.bool(false, "Show Border", group = grp_fvg, tooltip = "Border on tapped / filled FVGs. Untouched FVGs always get a dark border and ✦.", display = display.none)
-fvg_only_fr  = input.bool(false, "Show Fresh Only", group = grp_fvg, tooltip = "Show only FVGs no candle has touched yet.", display = display.none)
+fvg_hide_ltf = input.bool(true, "Hide Lower Timeframes", group = grp_fvg, tooltip = "Hide timeframes at or below the chart's.", display = display.none)
+fvg_border   = input.bool(false, "Show Border", group = grp_fvg, tooltip = "Border on touched FVGs.", display = display.none)
+fvg_only_fr  = input.bool(false, "Show Fresh Only", group = grp_fvg, tooltip = "Show only untouched FVGs.", display = display.none)
 fvg_mit_show = input.bool(true, "Show Mitigated", inline = "fvgmit", group = grp_fvg, display = display.none)
 fvg_mit_bu   = input.color(color.new(color.gray, 95), "", inline = "fvgmit", group = grp_fvg, display = display.none)
 fvg_mit_be   = input.color(color.new(color.gray, 95), "", inline = "fvgmit", group = grp_fvg, display = display.none)
-fvg_mit_type = input.string("Wick filled half", "when", options = ["None", "Wick filled", "Body filled", "Wick filled half", "Body filled half"], inline = "fvgmit", group = grp_fvg, tooltip = "Keep filled FVGs (grey) or remove them, and when an FVG counts as filled.", display = display.none)
+fvg_mit_type = input.string("Wick filled half", "when", options = ["None", "Wick filled", "Body filled", "Wick filled half", "Body filled half"], inline = "fvgmit", group = grp_fvg, tooltip = "Show filled FVGs in grey.", display = display.none)
 fvg_ce_show  = input.bool(true, "Show C.E.", inline = "fvgce", group = grp_fvg, display = display.none)
 fvg_ce_color = input.color(color.new(color.black, 60), "", inline = "fvgce", group = grp_fvg, display = display.none)
 fvg_ce_style = input.string("Dotted", "", options = ["Solid", "Dashed", "Dotted"], inline = "fvgce", group = grp_fvg, tooltip = "FVG midpoint line.", display = display.none)
 fvg_lbl_show = input.bool(true, "Show Label", inline = "fvglbl", group = grp_fvg, display = display.none)
 fvg_lbl_col  = input.color(color.new(color.black, 10), "", inline = "fvglbl", group = grp_fvg, display = display.none)
 fvg_lbl_bg   = input.color(color.new(color.white, 100), "", inline = "fvglbl", group = grp_fvg, display = display.none)
-fvg_lbl_size = input.string("Small", "", options = ["Tiny", "Small", "Normal", "Large", "Huge"], inline = "fvglbl", group = grp_fvg, tooltip = "Timeframe label after each box (✦ = untouched).", display = display.none)
-fvg_dist     = input.int(4, "Distance from current candle", minval = 0, maxval = 300, group = grp_fvg, tooltip = "Bars between the last price bar and the box ends.", display = display.none)
+fvg_lbl_size = input.string("Small", "", options = ["Tiny", "Small", "Normal", "Large", "Huge"], inline = "fvglbl", group = grp_fvg, tooltip = "Timeframe label beside each FVG.", display = display.none)
+fvg_dist     = input.int(4, "Distance from current candle", minval = 0, maxval = 300, group = grp_fvg, tooltip = "How far the boxes extend past price.", display = display.none)
 
 grp_adr = "════════ ADR ════════"
-adrLen          = input.int(10, "Length", minval = 1, maxval = 100, group = grp_adr, tooltip = "Average daily range of this many completed days; % = today's range of ADR.", display = display.none)
+adrLen          = input.int(10, "Length", minval = 1, maxval = 100, group = grp_adr, tooltip = "ADR length in days.", display = display.none)
 adrLinesShow    = input.bool(false, "ADR+ / ADR- Lines", inline = "adrln", group = grp_adr, display = display.none)
 adrLineColor    = input.color(#b2b5be, "", inline = "adrln", group = grp_adr, display = display.none)
-adrLineStyleStr = input.string("Dashed", "", options = ["Solid", "Dashed", "Dotted"], inline = "adrln", group = grp_adr, tooltip = "Today's low + ADR and high − ADR.", display = display.none)
+adrLineStyleStr = input.string("Dashed", "", options = ["Solid", "Dashed", "Dotted"], inline = "adrln", group = grp_adr, tooltip = "ADR high and low lines for today.", display = display.none)
 
 grp_tbl      = "════════ INFO TABLE ════════"
 tbl_show     = input.bool(true, "Info Table", inline = "info", group = grp_tbl, display = display.none)
@@ -571,7 +573,7 @@ xOn.set(4, show_smt and xOn.get(4))
 bool h4On = show_4h and 14400 >= srcSec and 14400 % srcSec == 0   // 4H panel: needs the 4H store even without 4H SMT
 
 // C labels: the 15m CISD uses the 15m store when the source bars fit in 15m, else a small lower-timeframe request
-bool   cl4   = clChart and 14400 >= srcSec and 14400 % srcSec == 0
+bool   cl4   = (clChart or cl_show and show_4h and cl_where != "Chart") and 14400 >= srcSec and 14400 % srcSec == 0
 bool   cl15  = cl4 and 900 >= srcSec and 900 % srcSec == 0
 bool   clReq = cl4 and not cl15 and chart_sec >= 60
 string clTf  = chart_sec % 900 == 0 ? "15" : chart_sec % 300 == 0 ? "5" : "1"
@@ -1354,14 +1356,19 @@ clCisd(Sess m, int tA, int tB, int tC, int sg) =>
                     bHi := na(bHi) ? math.max(o, c) : math.max(bHi, o, c)
     [bLo, bHi]
 
-// The formations whose C2 is one of the last 'cand' 4H candles (the ones on the 4H panel), newest first
-clForms(Sess m, Sess m15, int cand) =>
+// The formations whose C2 is one of the last 'cand' 4H candles (the ones on the 4H panel), newest first. live: the forming
+// candle can be a C2 too. Every C2 needs its 15m CISD, so until then the formation before it stays.
+clForms(Sess m, Sess m15, int cand, bool live) =>
     array<CForm> out = array.new<CForm>()
     int n  = m.k.size()
     int lo = math.max(1, n - cand)
-    if lo <= n - 2
-        for k = n - 2 to lo
+    int hi = live ? n - 1 : n - 2
+    if lo <= hi
+        for k = hi to lo
+            int tB = m.t.get(k) + 4 * HOUR_MS
             int tC = na
+            if k + 1 < n
+                tB := m.t.get(k + 1)
             if k + 2 < n
                 tC := m.t.get(k + 2)
             int had = out.size()
@@ -1369,9 +1376,11 @@ clForms(Sess m, Sess m15, int cand) =>
                 int   sg = sd == 0 ? 1 : -1
                 float h1 = sg == 1 ? m.h.get(k - 1) : -m.l.get(k - 1)
                 float h2 = sg == 1 ? m.h.get(k) : -m.l.get(k)
-                float h3 = sg == 1 ? m.h.get(k + 1) : -m.l.get(k + 1)
+                float h3 = h2
+                if k + 1 < n
+                    h3 := sg == 1 ? m.h.get(k + 1) : -m.l.get(k + 1)
                 if h2 > h1 and sg * m.c.get(k) < h1 and h3 <= h2
-                    [bLo, bHi] = clCisd(m15, m.t.get(k), m.t.get(k + 1), tC, sg)
+                    [bLo, bHi] = clCisd(m15, m.t.get(k), tB, tC, sg)
                     if not na(bLo)
                         // C3's T-Spot: its open to C2's middle, or to the middle of the CISD bodies when C2's middle is inside them
                         float mid = (m.h.get(k) + m.l.get(k)) / 2
@@ -1379,6 +1388,14 @@ clForms(Sess m, Sess m15, int cand) =>
             // valid both ways: C2's color decides (bearish was added first)
             if out.size() == had + 2
                 out.remove(m.c.get(k) > m.o.get(k) ? had : had + 1)
+    out
+
+// The newest 'cnt' formations without two labels on one candle: an older one stays only when its C3 is before the newer C2
+clPick(array<CForm> fs, int cnt) =>
+    array<CForm> out = array.new<CForm>()
+    for f in fs
+        if out.size() < cnt and (out.size() == 0 or f.i2 + 1 < out.last().i2)
+            out.push(f)
     out
 
 // Label height at a candle's open: the outer edge of its T-Spot, moved clear of the first hour's price
@@ -1498,6 +1515,12 @@ tablePosition(string v, string h) =>
 
 // --- draw: last bar only, delete-then-redraw ----------------------------------------------
 if barstate.islast
+    // C label formations, the same for the chart and the 4H panel
+    array<CForm> forms = array.new<CForm>()
+    if cl4
+        forms := clForms(XS.get(3), cl15 ? XS.get(0) : C15, h4_count, cl_upd == "Live")
+    array<CForm> clSets = clPick(forms, cl_count)
+
     for bx in d_box
         bx.delete()
     d_box.clear()
@@ -1746,13 +1769,11 @@ if barstate.islast
                         d_ln.push(line.new(h4PanX.get(k), eq, h4PanX.get(k + 1), eq, color = pnleq_color, style = styleOf(pnleq_style_str), width = 1))
                 // Sweeps: candle k takes candle k - 1's high (low) and closes back below (above) it → line at that level from
                 // k - 1's wick to k's right edge; gone once a newer candle trades beyond candle k. The forming candle only with
-                // Live. C1 to C4 on the newest sweep: above the candles for a high sweep, below for a low sweep.
-                bool clPan = cl_show and cl_where != "Chart"
-                if (swp_show or clPan) and n4 > 1
+                // Live.
+                if swp_show and n4 > 1
                     string swSt    = styleOf(swp_style)
                     float  newerH  = na
                     float  newerL  = na
-                    bool   lblDone = not clPan
                     for k = n4 - 1 to 1
                         int   i  = i0 + k
                         float h  = m4.h.get(i)
@@ -1764,26 +1785,36 @@ if barstate.islast
                             bool swBull = l < pl and m4.c.get(i) > pl and (na(newerL) or newerL >= l)
                             int  x1     = h4PanX.get(k - 1)
                             int  x2     = h4PanX.get(k) - int(C_WIDTH / 2) + C_WIDTH
-                            if swBear and swp_show
+                            if swBear
                                 d_ln.push(line.new(x1, ph, x2, ph, color = swp_color, style = swSt, width = swp_width))
-                            if swBull and swp_show
+                            if swBull
                                 d_ln.push(line.new(x1, pl, x2, pl, color = swp_color, style = swSt, width = swp_width))
-                            if not lblDone and (swBear or swBull)
-                                lblDone := true
-                                // both sides swept: C2's color decides, until C3 breaks one of its ends
-                                bool top2 = swBear and not (swBull and m4.c.get(i) > m4.o.get(i))
-                                for j = 0 to 3
-                                    int kk = k - 1 + j
-                                    if kk < n4
-                                        int   sl = top2 ? s4Top.get(kk) : s4Bot.get(kk)
-                                        float y  = top2 ? m4.h.get(i0 + kk) + pad : m4.l.get(i0 + kk) - pad
-                                        d_lbl.push(sideLabel(h4PanX.get(kk), y, "C" + str.tostring(j + 1), top2, sl, cl_color, sizeOf(cl_size), ""))
-                                        if top2
-                                            s4Top.set(kk, sl + 1)
-                                        else
-                                            s4Bot.set(kk, sl + 1)
                         newerH := na(newerH) ? h : math.max(newerH, h)
                         newerL := na(newerL) ? l : math.min(newerL, l)
+                // C1 to C4 of the same sets as on the chart, above the candles for a high sweep, below for a low sweep. C2 and
+                // C3 of every set first, then C1 and C4 where the candle is still free (C4 only while it stays inside C3)
+                if cl_show and cl_where != "Chart" and clSets.size() > 0
+                    array<bool> used = array.new<bool>(n4, false)
+                    for ps = 0 to 1
+                        for f in clSets
+                            bool top2 = not f.bull
+                            for w = 0 to 1
+                                int  j   = ps == 0 ? w + 1 : w * 3
+                                int  kk  = f.i2 - i0 - 1 + j
+                                bool put = kk >= 0 and kk < n4
+                                if put
+                                    put := not used.get(kk)
+                                if put and j == 3
+                                    put := top2 ? m4.h.get(i0 + kk) <= m4.h.get(i0 + kk - 1) : m4.l.get(i0 + kk) >= m4.l.get(i0 + kk - 1)
+                                if put
+                                    int   sl = top2 ? s4Top.get(kk) : s4Bot.get(kk)
+                                    float y  = top2 ? m4.h.get(i0 + kk) + pad : m4.l.get(i0 + kk) - pad
+                                    d_lbl.push(sideLabel(h4PanX.get(kk), y, "C" + str.tostring(j + 1), top2, sl, cl_color, sizeOf(cl_size), ""))
+                                    used.set(kk, true)
+                                    if top2
+                                        s4Top.set(kk, sl + 1)
+                                    else
+                                        s4Bot.set(kk, sl + 1)
                 if ttl_show or tmr_show
                     int t4 = h4Start(m4.t.last())
                     for lb in blockTitle(int((h4PanX.first() + h4PanX.last()) / 2), h4Hi + pad, h4Lo - pad, "4H", t4 + 4 * HOUR_MS, int(s4Top.max()), int(s4Bot.max()))
@@ -1953,17 +1984,17 @@ if barstate.islast
                     d_ln.push(line.new(t0, close, t0, close + syminfo.mintick, xloc = xloc.bar_time, extend = extend.both, color = vl_color, style = vl_style, width = vl_width))
 
     // C labels on the price bars: C2 at its high / low, C3 and C4 at their open with their T-Spot (C4 only while it stays
-    // inside C3), and the 4H vertical lines from the oldest labelled C2 until now
+    // inside C3), and the 4H vertical lines from the oldest C2 until now (also when its labels are not shown)
     if clChart and XS.get(3).k.size() > 2
         Sess q4  = XS.get(3)
         Sess q15 = cl15 ? XS.get(0) : C15
         int  nq  = q4.k.size()
-        array<CForm> forms = clForms(q4, q15, h4_count)
         if cl_where != "Panel"
-            for f in forms
+            int newer = nq      // C2 of the set after this one: C4 never lands on it
+            for f in clSets
                 for j = 0 to 2
                     int i = f.i2 + j
-                    if i >= nq
+                    if i >= newer
                         break
                     float ex = f.bull ? q4.l.get(i) : q4.h.get(i)
                     if j == 2 and (f.bull ? ex < q4.l.get(i - 1) : ex > q4.h.get(i - 1))
@@ -1982,6 +2013,7 @@ if barstate.islast
                         lx := q4.t.get(i) + chart_sec * 1000
                         ly := clOpenY(q15, q4.t.get(i), f.bull ? math.min(zo, ze) : math.max(zo, ze), f.bull)
                     d_lbl.push(label.new(lx, ly, "C" + str.tostring(j + 2), xloc = xloc.bar_time, style = f.bull ? label.style_label_up : label.style_label_down, color = noColor, textcolor = cl_color, size = sizeOf(cl_size)))
+                newer := f.i2
         if cl_vl and forms.size() > 0
             for i = forms.last().i2 to nq - 1
                 int vt = q4.t.get(i)
