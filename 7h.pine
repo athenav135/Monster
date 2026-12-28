@@ -51,7 +51,7 @@ cl_where  = input.string("Both", "", options = ["Chart", "Panel", "Both"], inlin
 cl_color  = input.color(#000000, "", inline = "cl", group = grp_cl, display = display.none)
 cl_size   = input.string("Small", "", options = ["Tiny", "Small", "Normal", "Large"], inline = "cl", group = grp_cl, tooltip = "C1 to C4 labels on the chart, the 4H panel or both.", display = display.none)
 cl_count  = input.int(1, "Label Sets", minval = 1, maxval = 5, group = grp_cl, tooltip = "How many C label sets to show, newest first.", display = display.none)
-cl_upd    = input.string("Live", "Label Update", options = ["Live", "Confirmed"], group = grp_cl, tooltip = "Label a new C2 while it forms, or once it has closed.", display = display.none)
+cl_upd    = input.string("Live", "Label Update", options = ["Live", "Confirmed"], group = grp_cl, tooltip = "Both need a 15m CISD.\nLive: labels a new C2 while its 4H candle is still forming.\nConfirmed: labels it once that 4H candle has closed.", display = display.none)
 cl_ts     = input.bool(true, "T-Spot", inline = "clts", group = grp_cl, display = display.none)
 cl_tsb    = input.color(#2962FF0A, "", inline = "clts", group = grp_cl, display = display.none)
 cl_tsr    = input.color(#F236450A, "", inline = "clts", group = grp_cl, tooltip = "Entry zone box in C3 and C4, bullish / bearish.", display = display.none)
